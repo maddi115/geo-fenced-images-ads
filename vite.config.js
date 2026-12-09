@@ -1,5 +1,5 @@
 import { defineConfig } from 'vite';
-import solidPlugin from 'vite-plugin-solid';
+import solidPlugin from '@solidjs/vite-plugin';
 
 // DEV ONLY: prints the map engine stats sent by the browser into this terminal
 function engineStatsToTerminal() {

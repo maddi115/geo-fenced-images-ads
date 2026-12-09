@@ -1,5 +1,4 @@
-import { createStore, produce } from 'solid-js/store';
-import { createSignal } from 'solid-js';
+import { createStore, createSignal } from 'solid-js';
 import type { LatLng } from '../../domain/geo/geo-schemas';
 import type { Post, PostKind } from './post-schemas';
 import { loadRawPosts, savePosts } from '../../infrastructure/storage/local-posts';
@@ -37,6 +36,15 @@ const emptyDraft = (kind: PostKind): Draft => ({
 
 const [posts, setPosts] = createStore<Post[]>([]);
 const [draft, setDraft] = createStore<Draft>(emptyDraft('pixel'));
+// Solid 2 store setters take a function: change some fields of the draft
+const patchDraft = (changes: Partial<Draft>) => setDraft((d) => { Object.assign(d, changes); });
+// Solid 2: replace the whole posts list. Returns the new list, because reading `posts`
+// right after a change still gives the old list until Solid applies it.
+function replacePosts(make: (list: readonly Post[]) => Post[]): Post[] {
+  let next: Post[] = [];
+  setPosts((list) => (next = make(list)));
+  return next;
+}
 const [hoveredZoneId, setHoveredZoneId] = createSignal<string | null>(null);
 const [message, setMessage] = createSignal<string>('');
 const [busy, setBusy] = createSignal(false);
@@ -74,9 +82,7 @@ export async function receivePosts(raws: unknown[]): Promise<number> {
   }
   if (good.length) {
     trustStats.saved += good.length;
-    const next = [...posts, ...good].sort((a, b) => a.createdAt - b.createdAt);
-    setPosts(next);
-    savePosts(next);
+    savePosts(replacePosts((list) => [...list, ...good].sort((a, b) => a.createdAt - b.createdAt)));
   }
   return good.length;
 }
@@ -84,19 +90,17 @@ export async function receivePosts(raws: unknown[]): Promise<number> {
 // load saved posts (checked again), then remove posts as they expire
 async function init() {
   const raws = loadRawPosts();
-  await receivePosts(raws);
-  const dropped = raws.length - posts.length;
+  const added = await receivePosts(raws);
+  const dropped = raws.length - added;
   if (dropped > 0) {
-    savePosts(posts);
-    devLog('post stats', `loaded ${posts.length} posts, dropped ${dropped} (expired or edited) · ${JSON.stringify(trustStats.rejected)}`);
+    if (added === 0) savePosts([]); // otherwise receivePosts already saved the good ones
+    devLog('post stats', `loaded ${added} posts, dropped ${dropped} (expired or edited) · ${JSON.stringify(trustStats.rejected)}`);
   }
 }
 function removeExpired() {
   const now = Date.now();
   if (!posts.some((p) => p.expiresAt <= now)) return;
-  const next = posts.filter((p) => p.expiresAt > now);
-  setPosts(next);
-  savePosts(next);
+  savePosts(replacePosts((list) => list.filter((p) => p.expiresAt > now)));
 }
 if (typeof window !== 'undefined') {
   init();
@@ -123,12 +127,12 @@ export const postActions = {
     const comment = draft.comment;
     setDrawMode(null);
     setPicking(false);
-    setDraft({ ...emptyDraft(kind), comment });
+    setDraft(() => ({ ...emptyDraft(kind), comment }));
     setMessage('');
   },
 
   setComment(text: string) {
-    setDraft('comment', text);
+    patchDraft({ comment: text });
   },
 
   async setImage(file: File | undefined) {
@@ -139,7 +143,7 @@ export const postActions = {
         draft.kind === 'zone'
           ? await resizeImageFile(file, ZONE.MAX_UPLOAD_PX, 80)
           : await resizeImageFile(file, ICON.MAX_UPLOAD_PX, 90);
-      setDraft({ imageUrl: img.url, previewUrl: img.preview, imageBytes: img.bytes, originalBytes: img.originalBytes });
+      patchDraft({ imageUrl: img.url, previewUrl: img.preview, imageBytes: img.bytes, originalBytes: img.originalBytes });
       setMessage('');
     } catch (e) {
       setMessage((e as Error).message);
@@ -148,14 +152,14 @@ export const postActions = {
 
   startPlacing() {
     setDrawMode(null);
-    setDraft('placing', true);
+    patchDraft({ placing: true });
     setMessage('Click the map to place it');
   },
 
   startPicking() {
     if (draft.kind === 'zone') return;
     setDrawMode(null);
-    setDraft('placing', false);
+    patchDraft({ placing: false });
     setPicking(true);
     setMessage('');
   },
@@ -167,7 +171,7 @@ export const postActions = {
   /** confirm the center-pin location */
   setPicked(at: LatLng) {
     setPicking(false);
-    setDraft({ at, placing: false });
+    patchDraft({ at, placing: false });
     setMessage('');
   },
 
@@ -175,19 +179,19 @@ export const postActions = {
   placeHere(at: LatLng) {
     if (draft.kind === 'zone') return;
     setDrawMode(null);
-    setDraft({ at, placing: false });
+    patchDraft({ at, placing: false });
     setMessage('');
   },
 
   // called by the map on click
   placeAt(at: LatLng) {
     if (!draft.placing || draft.kind === 'zone') return;
-    setDraft({ at, placing: false });
+    patchDraft({ at, placing: false });
     setMessage('');
   },
 
   startDraw(mode: Exclude<DrawMode, null>) {
-    setDraft('placing', false);
+    patchDraft({ placing: false });
     setDrawMode(mode);
     setMessage(
       mode === 'rect'
@@ -205,7 +209,7 @@ export const postActions = {
   setZone(coordinates: LatLng[]) {
     setDrawMode(null);
     if (draft.kind !== 'zone') return false;
-    setDraft('coordinates', coordinates);
+    patchDraft({ coordinates });
     setMessage('');
     return true;
   },
@@ -259,13 +263,12 @@ export const postActions = {
       }
 
       // 3. check it like everyone else will, then save
-      const before = posts.length;
-      await receivePosts([signed]);
-      if (posts.length === before) {
+      const added = await receivePosts([signed]);
+      if (added === 0) {
         setMessage('Something was wrong with that post');
         return false;
       }
-      setDraft({ ...emptyDraft(draft.kind) });
+      setDraft(() => emptyDraft(draft.kind));
       setMessage(`Posted ✓ · shows for ${LIFETIME_LABEL[signed.kind as PostKind]}`);
       return true;
     } finally {
@@ -276,20 +279,16 @@ export const postActions = {
   cancelDraft() {
     setDrawMode(null);
     setPicking(false);
-    setDraft({ ...emptyDraft(draft.kind) });
+    setDraft(() => emptyDraft(draft.kind));
     setMessage('');
   },
 
   deletePost(id: string) {
-    setPosts(produce((list) => {
-      const i = list.findIndex((p) => p.id === id);
-      if (i >= 0) list.splice(i, 1);
-    }));
-    savePosts([...posts]);
+    savePosts(replacePosts((list) => list.filter((p) => p.id !== id)));
   },
 
   clearAll() {
-    setPosts([]);
+    replacePosts(() => []);
     savePosts([]);
     setMessage('All posts cleared');
   },

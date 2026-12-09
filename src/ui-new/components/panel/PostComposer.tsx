@@ -1,4 +1,4 @@
-import { Component, For, Show, createSignal, createEffect, on } from 'solid-js';
+import { Component, For, Show, createSignal, createEffect } from 'solid-js';
 import {
   draft, posts, message, busy, drawMode, draftAddress, picking, postActions, PRICE_BY_KIND, missingForDraft,
 } from '../../../use-cases/posts/posts-store';
@@ -58,11 +58,16 @@ const ProfileRow: Component = () => {
       >
         <input
           class="name-input"
-          maxLength={PROFILE.NAME_MAX_LETTERS}
+          maxlength={PROFILE.NAME_MAX_LETTERS}
           value={text()}
           placeholder="Name"
           autofocus
-          onInput={(e) => setText(e.currentTarget.value.replace(/[^A-Za-z]/g, ''))}
+          onInput={(e) => {
+            // letters only: write the cleaned text back, or a rejected key would stay in the box
+            const next = e.currentTarget.value.replace(/[^A-Za-z]/g, '');
+            e.currentTarget.value = next;
+            setText(next);
+          }}
           onKeyDown={(e) => { if (e.key === 'Enter') save(); if (e.key === 'Escape') setEditing(false); }}
         />
         <button class="link-btn" onClick={save}>Save</button>
@@ -91,11 +96,15 @@ export const PostComposer: Component = () => {
   const [collapsed, setCollapsed] = createSignal(isPhone());
   // phones: fold away while placing / drawing on the map, reopen when done
   let autoFolded = false;
-  createEffect(on(() => draft.placing || picking() || !!drawMode(), (busyOnMap) => {
-    if (!isPhone()) return;
-    if (busyOnMap && !collapsed()) { autoFolded = true; setCollapsed(true); }
-    else if (!busyOnMap && autoFolded) { autoFolded = false; setCollapsed(false); }
-  }, { defer: true }));
+  createEffect(
+    () => draft.placing || picking() || !!drawMode(),
+    (busyOnMap) => {
+      if (!isPhone()) return;
+      if (busyOnMap && !collapsed()) { autoFolded = true; setCollapsed(true); }
+      else if (!busyOnMap && autoFolded) { autoFolded = false; setCollapsed(false); }
+    },
+    { defer: true },
+  );
   const price = () => PRICE_BY_KIND[draft.kind];
   const count = () => draft.comment.length;
   const counterClass = () =>
@@ -104,8 +113,8 @@ export const PostComposer: Component = () => {
   const placed = () => (draft.kind === 'zone' ? !!draft.coordinates : !!draft.at);
 
   return (
-    <div class={`composer ${collapsed() ? 'collapsed' : ''}`}>
-      <button class="composer-header" onClick={() => { autoFolded = false; setCollapsed(!collapsed()); }} aria-expanded={!collapsed()}>
+    <div class={['composer', { collapsed: collapsed() }]}>
+      <button class="composer-header" onClick={() => { autoFolded = false; setCollapsed(!collapsed()); }} aria-expanded={collapsed() ? 'false' : 'true'}>
         <span class="composer-title">
           {picking() ? 'Move the map to set the pin' : drawMode() ? 'Draw your zone on the map' : collapsed() ? 'Open menu' : 'Close menu'}
         </span>
@@ -118,7 +127,7 @@ export const PostComposer: Component = () => {
         <div class="kind-tabs">
           <For each={KINDS}>
             {(k) => (
-              <button class={`kind-tab ${draft.kind === k.kind ? 'active' : ''}`} onClick={() => postActions.setKind(k.kind)}>
+              <button class={['kind-tab', { active: draft.kind === k.kind }]} onClick={() => postActions.setKind(k.kind)}>
                 <span class="kind-title">{k.title}</span>
                 <span class="kind-sub">{k.sub}</span>
               </button>
@@ -131,18 +140,18 @@ export const PostComposer: Component = () => {
           <div class="comment-box">
             <textarea
               class="composer-input"
-              maxLength={COMMENT.CHAR_LIMIT}
+              maxlength={COMMENT.CHAR_LIMIT}
               placeholder="What's happening here?"
               value={draft.comment}
               onInput={(e) => postActions.setComment(e.currentTarget.value)}
             />
-            <span class={`char-counter ${counterClass()}`}>{count()}/{COMMENT.CHAR_LIMIT}</span>
+            <span class={['char-counter', counterClass()]}>{count()}/{COMMENT.CHAR_LIMIT}</span>
           </div>
         </div>
 
         {/* photo */}
         <Show when={draft.kind !== 'pixel'}>
-          <label class={`photo-drop ${draft.previewUrl ? 'has-photo' : ''}`}>
+          <label class={['photo-drop', { 'has-photo': !!draft.previewUrl }]}>
             <Show
               when={draft.previewUrl}
               fallback={
@@ -188,13 +197,13 @@ export const PostComposer: Component = () => {
               </div>
               <div class="draw-row">
                 <button
-                  class={`chip ${drawMode() === 'rect' ? 'active-tool' : ''}`}
+                  class={['chip', { 'active-tool': drawMode() === 'rect' }]}
                   onClick={() => (drawMode() === 'rect' ? postActions.stopDraw() : postActions.startDraw('rect'))}
                 >
                   ▭ Rect
                 </button>
                 <button
-                  class={`chip ${drawMode() === 'poly' ? 'active-tool' : ''}`}
+                  class={['chip', { 'active-tool': drawMode() === 'poly' }]}
                   onClick={() => (drawMode() === 'poly' ? postActions.stopDraw() : postActions.startDraw('poly'))}
                 >
                   ⬟ Shape

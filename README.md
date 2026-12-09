@@ -15,6 +15,8 @@ The map engine is written from scratch in **C++ compiled to WebAssembly**, drawi
 
 ## Quick start
 
+Needs Node.js 22.12 or newer (`node -v` to check). Read `NOTES.md` before changing code.
+
 ```bash
 npm install
 npm run dev            # http://localhost:3000
@@ -62,7 +64,7 @@ Force the WebGL2 renderer to compare: `http://localhost:3000/?renderer=webgl`
 | Images & text → pixels | `engine.ts`, `src/infrastructure/images/` | Uses the browser's image decoder, fonts (Inter) and canvas to make textures; C++ gets raw RGBA. |
 | JPEG XL | `src/infrastructure/images/jxl.ts` | Uploads are compressed to `.jxl` with libjxl (WebAssembly, but not our C++). Decoding uses the browser's JXL support when present, otherwise libjxl WASM. |
 | GPS | `src/infrastructure/geo/my-location.ts` | `navigator.geolocation` is JavaScript-only. C++ draws the dot. |
-| Panel / buttons / location picker | `src/ui-new/` (SolidJS) | Forms, inputs and buttons are HTML. |
+| Panel / buttons / location picker | `src/ui-new/` (SolidJS 2) | Forms, inputs and buttons are HTML. |
 | Saving posts | `src/infrastructure/storage/local-posts.ts` | `localStorage` (this browser only — no server yet). |
 | Payments | `src/infrastructure/payments/checkout.ts` | **TEST MODE** screen, no real charge. Stripe goes here. |
 | Stats | `stats-reporter.ts`, `vite.config.js` | Dev-only: prints `[map stats]` lines in the `npm run dev` terminal. |
@@ -130,8 +132,9 @@ src/infrastructure/engine/
   engine.ts           bridge: GPU backend, workers, textures, input
   tile-worker.ts      background tile building
   backends/           webgpu.ts, webgl2.ts
-src/ui-new/           panel, location picker, map screen (SolidJS)
+src/ui-new/           panel, location picker, map screen (SolidJS 2)
 src/use-cases/posts/  post types, saving, drafts
+archive/              old Leaflet/MapLibre and vanilla JS versions (not used, kept for reference)
 ```
 
 Map data: © [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors,

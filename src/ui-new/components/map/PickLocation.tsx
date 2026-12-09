@@ -1,4 +1,4 @@
-import { Component, Show, createSignal, onCleanup, onMount } from 'solid-js';
+import { Component, Show, createSignal, onSettled } from 'solid-js';
 import type { MapEngine } from '../../../infrastructure/engine/engine';
 import type { LatLng } from '../../../domain/geo/geo-schemas';
 import { postActions } from '../../../use-cases/posts/posts-store';
@@ -36,21 +36,21 @@ export const PickLocation: Component<{ engine: MapEngine }> = (props) => {
     raf = requestAnimationFrame(tick);
   };
 
-  onMount(() => {
+  onSettled(() => {
     // start where you are, if we know it
     const me = myAt();
     if (me) props.engine.flyTo(me, Math.max(props.engine.zoom, 16));
     raf = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(raf);
   });
-  onCleanup(() => cancelAnimationFrame(raf));
 
   const label = () => (address() === null ? 'Finding cross streets…' : address() || 'No street names here');
 
   return (
     <div class="pick-layer">
       <div class="pick-center">
-        <div class={`pick-address ${moving() ? 'is-moving' : ''}`}>{label()}</div>
-        <svg class={`pick-pin ${moving() ? 'lifted' : ''}`} viewBox="0 0 24 36" width="34" height="50" aria-hidden="true">
+        <div class={['pick-address', { 'is-moving': moving() }]}>{label()}</div>
+        <svg class={['pick-pin', { lifted: moving() }]} viewBox="0 0 24 36" width="34" height="50" aria-hidden="true">
           <path fill="#ea4335" stroke="#b31412" stroke-width="1"
             d="M12 1C5.9 1 1 5.9 1 12c0 8.3 11 22 11 22s11-13.7 11-22C23 5.9 18.1 1 12 1z" />
           <circle cx="12" cy="12" r="4.2" fill="#fff" />

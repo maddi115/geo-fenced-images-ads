@@ -1,4 +1,4 @@
-import { Component, onMount, onCleanup, createEffect, createSignal, Show } from 'solid-js';
+import { Component, onSettled, createEffect, createSignal, snapshot, Show } from 'solid-js';
 import { MapEngine, type EngineStats } from '../../infrastructure/engine/engine';
 import { reportStats } from '../../infrastructure/engine/stats-reporter';
 import {
@@ -24,15 +24,17 @@ const centerOf = (c: { lat: number; lng: number }[]) => {
 
 export const MapScreen: Component = () => {
   let canvas!: HTMLCanvasElement;
-  let engine: MapEngine | undefined;
   const [stats, setStats] = createSignal<EngineStats | null>(null);
+  // the C++ engine, once it has started (null until then)
   const [eng, setEng] = createSignal<MapEngine | null>(null);
   const [dragChip, setDragChip] = createSignal<{ x: number; y: number; text: string } | null>(null);
   const [showStats, setShowStats] = createSignal(!window.matchMedia('(max-width: 640px)').matches);
-  let statsTimer = 0;
   let recenter: () => void = () => startLocation();
 
-  onMount(async () => {
+  // start the engine once the canvas is on the page; stop it when the screen goes away
+  onSettled(() => {
+    let alive = true;
+    let statsTimer = 0;
     const e: MapEngine = new MapEngine(canvas, {
       // while choosing a location, tapping the map moves the pin there
       onClick: (at) => (picking() ? e.flyTo(at) : postActions.placeAt(at)),
@@ -44,44 +46,85 @@ export const MapScreen: Component = () => {
       },
       onHoverZone: (id) => postActions.setHoveredZone(id),
     });
-    engine = e;
     (window as any).__engine = e; // handy for debugging in the browser console
-    await e.start(MAP_CONFIG.initialCenter, MAP_CONFIG.initialZoom);
-    setEng(e);
 
-    // keep the C++ engine in sync with saved posts + the draft
-    createEffect(() => {
+    e.start(MAP_CONFIG.initialCenter, MAP_CONFIG.initialZoom).then(() => {
+      if (!alive) return;
+      setEng(e);
+      recenter = () => {
+        const at = e.getMyLocation();
+        if (at) e.flyTo(at, Math.max(e.zoom, 15));
+        else startLocation();
+      };
+      statsTimer = window.setInterval(() => {
+        const st = e.stats();
+        setStats({ ...st });
+        reportStats(st); // dev only: prints to the npm run dev terminal
+      }, 500);
+    });
+
+    return () => {
+      alive = false;
+      clearInterval(statsTimer);
+      e.destroy();
+    };
+  });
+
+  // keep the C++ engine in sync with saved posts + the draft
+  createEffect(
+    () => {
+      const e = eng();
+      if (!e) return null;
       posts.forEach((p) => p.id);
       draft.kind;
       draft.at;
       draft.coordinates;
       draft.imageUrl;
       draft.comment;
-      e.setPosts(posts, draft);
-    });
+      // plain copies: the engine reads them later, outside Solid
+      return { e, list: snapshot(posts), d: snapshot(draft) };
+    },
+    (v) => { if (v) v.e.setPosts(v.list, v.d); },
+  );
 
-    createEffect(() => {
-      const mode = drawMode();
+  createEffect(
+    () => [eng(), drawMode()] as const,
+    ([e, mode]) => {
+      if (!e) return;
       if (mode) e.startDrawing(mode, (coords) => postActions.setZone(coords), () => postActions.stopDraw());
       else if (e.drawing) e.stopDrawing(false);
-    });
+    },
+  );
 
-    createEffect(() => e.setPlacingCursor(draft.placing));
+  createEffect(
+    () => [eng(), draft.placing] as const,
+    ([e, placing]) => e?.setPlacingCursor(placing),
+  );
 
-    // Location row in the panel: cross streets where the draft was placed
-    let addrReq = 0;
-    createEffect(() => {
+  // Location row in the panel: cross streets where the draft was placed
+  let addrReq = 0;
+  createEffect(
+    () => {
+      const e = eng();
+      if (!e) return null;
       const at = draft.kind === 'zone' && draft.coordinates ? centerOf(draft.coordinates) : draft.kind !== 'zone' ? draft.at : null;
+      return { e, at: at ? { lat: at.lat, lng: at.lng } : null };
+    },
+    (v) => {
+      if (!v) return;
       const req = ++addrReq;
-      if (!at) return postActions.setDraftAddress(null);
+      if (!v.at) return postActions.setDraftAddress(null);
       postActions.setDraftAddress('loading');
-      e.addressAt(at).then((text) => { if (req === addrReq) postActions.setDraftAddress(text); });
-    });
+      v.e.addressAt(v.at).then((text) => { if (req === addrReq) postActions.setDraftAddress(text); });
+    },
+  );
 
-    // my location -> blue dot in the C++ engine; fly there on the first fix
-    let flewToMe = false;
-    createEffect(() => {
-      const loc = myLocation();
+  // my location -> blue dot in the C++ engine; fly there on the first fix
+  let flewToMe = false;
+  createEffect(
+    () => [eng(), myLocation()] as const,
+    ([e, loc]) => {
+      if (!e) return;
       e.setMyLocation(loc?.at ?? null, loc?.accuracy ?? 0);
       setMyAt(e.getMyLocation()); // GPS + any adjustment the user made by dragging
       if (loc) noteAccuracy(loc.accuracy);
@@ -91,24 +134,8 @@ export const MapScreen: Component = () => {
         e.flyTo(e.getMyLocation() ?? loc.at, loc.accuracy > 1000 ? 14 : Math.max(e.zoom, 16));
       }
       if (!loc) flewToMe = false;
-    });
-    recenter = () => {
-      const at = e.getMyLocation();
-      if (at) e.flyTo(at, Math.max(e.zoom, 15));
-      else startLocation();
-    };
-
-    statsTimer = window.setInterval(() => {
-      const st = e.stats();
-      setStats({ ...st });
-      reportStats(st); // dev only: prints to the npm run dev terminal
-    }, 500);
-  });
-
-  onCleanup(() => {
-    clearInterval(statsTimer);
-    engine?.destroy();
-  });
+    },
+  );
 
   return (
     <div>
@@ -124,14 +151,14 @@ export const MapScreen: Component = () => {
         )}
       </Show>
 
-      <div class={`interface-layer ${picking() ? 'is-picking' : ''}`}>
+      <div class={['interface-layer', { 'is-picking': picking() }]}>
         <PostComposer />
-      <div class="locate-wrap">
+        <div class="locate-wrap">
           <Show when={locStatusText(locStatus()) || locHint()}>
             <div class="locate-toast">{locStatusText(locStatus()) || locHint()}</div>
           </Show>
           <button
-            class={`locate-btn ${locStatus() === 'on' ? 'on' : ''}`}
+            class={['locate-btn', { on: locStatus() === 'on' }]}
             title={locStatus() === 'on' ? 'Center on me (long-press to turn off)' : 'Show my location'}
             onClick={() => recenter()}
             onContextMenu={(ev) => { ev.preventDefault(); stopLocation(); }}
