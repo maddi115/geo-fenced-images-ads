@@ -87,9 +87,15 @@ Force the WebGL2 renderer to compare: `http://localhost:3000/?renderer=webgl`
 
 Purple areas only the admin can add, around busy places. Tap one and a black full-screen
 profiles view grows out of the spot you tapped (the look of proximity-profiles-solid):
-the Apple Watch grid on top (13 per page, the face in the middle is the selected one) and
-the profile sheet below. First visit shows the Welcome screen, then sign up (Google or a
-name + photo), add a bio and join. Esc, the Map button or the phone's back button close it.
+- a top bar with "Live at …", the dynamic island and the page label
+  ("Page 1 of 2 · 13 per page · 1–13 of 26 people")
+- the Apple Watch grid: you top center, scroll down for everyone else, the face near the top
+  is the selected one; ‹ Prev · 1 2 · Next › under it
+- a compact 400 × 200 profile sheet: Pulse, Reveal and Follow (greyed out until payments +
+  the server), Join / Leave / Edit. It grows for the Welcome screen, sign-up and editing.
+
+First visit shows the Welcome screen, then sign up (Google or a name + photo), add a bio and
+join. Esc, the Map button or the phone's back button close it.
 
 ### Become the admin
 

@@ -1,34 +1,24 @@
+// The compact profile sheet at the bottom (400 x 200): the selected profile, Followings /
+// Messages, Pulse / Reveal / Follow (greyed out until payments + the server), Join / Leave / Edit.
+// It grows taller for the Welcome screen, sign-up and editing, then shrinks back.
+
 import { Component, For, Match, Show, Switch, createSignal } from 'solid-js';
 import type { ZonePerson } from '../people';
 import { memberActions } from '../members/members-store';
-import { avatar, signedUp, username } from '../../identity/profile';
-import { pastelFor } from './look';
+import { signedUp } from '../../identity/profile';
+import { Face } from './Face';
 import { ProfileForm } from './ProfileForm';
 import { SignUp } from './SignUp';
-
-// The bottom sheet from proximity-profiles-solid: the Welcome screen (until you sign up),
-// then "Live at …", the selected profile, the dynamic island, Followings / Messages,
-// the action buttons, plus Join / Leave / Edit.
 
 const ACTIONS = [
   { emoji: '❤️', label: 'Pulse', cost: '$1' },
   { emoji: '📸', label: 'Reveal', cost: '$5' },
-  { emoji: '👋', label: 'Slap', cost: 'Free' },
   { emoji: '+', label: 'Follow', cost: '' },
 ];
-
-const Face: Component<{ person: { key: string; name: string; avatar: string | null }; class: string }> = (props) => (
-  <div class={props.class} style={{ background: pastelFor(props.person.key) }}>
-    <Show when={props.person.avatar} fallback={<span>{props.person.name.charAt(0).toUpperCase()}</span>}>
-      {(src) => <img src={src()} alt="" />}
-    </Show>
-  </div>
-);
 
 export const ProfileSheet: Component<{
   zoneId: string;
   zoneName: string;
-  count: number;
   person: ZonePerson | null;
   myKey: string;
   joined: boolean;
@@ -37,7 +27,6 @@ export const ProfileSheet: Component<{
   const [mode, setMode] = createSignal<'welcome' | 'view' | 'signup' | 'edit'>(() => (signedUp() ? 'view' : 'welcome'));
   const [busy, setBusy] = createSignal(false);
   const isMe = () => !!props.person && props.person.key === props.myKey;
-  const me = () => ({ key: props.myKey || 'me', name: username(), avatar: avatar() });
 
   const join = async () => {
     setBusy(true);
@@ -49,7 +38,7 @@ export const ProfileSheet: Component<{
   };
 
   return (
-    <div class="sheet">
+    <div class={['sheet', { tall: mode() !== 'view' }]}>
       <div class="sheet-scroll">
         <Switch>
           <Match when={mode() === 'welcome'}>
@@ -79,50 +68,35 @@ export const ProfileSheet: Component<{
             />
           </Match>
           <Match when={mode() === 'view'}>
-            <div class="sheet-location">
-              Live at {props.zoneName} · {props.count} {props.count === 1 ? 'person' : 'people'}
-            </div>
-
-            <div class="sheet-nav">
-              <button class="sheet-nav-btn" disabled title="Coming with the server">Followings</button>
-              <button class="sheet-nav-btn" disabled title="Coming with the server">Messages</button>
-            </div>
-
-            <div class="sheet-top">
+            {/* who is selected + Followings / Messages */}
+            <div class="sheet-row">
               <Show
                 when={props.person}
                 fallback={
-                  <div class="sheet-card">
-                    <div class="sheet-card-text">
-                      <div class="sheet-card-name">No one here yet</div>
-                      <div class="sheet-card-bio">Be the first: add your profile.</div>
-                    </div>
+                  <div class="sheet-card-text">
+                    <div class="sheet-card-name">No one here yet</div>
+                    <div class="sheet-card-bio">Be the first: add your profile.</div>
                   </div>
                 }
               >
                 {(p) => (
-                  <div class="sheet-card">
+                  <>
                     <Face person={p()} class="sheet-avatar" />
                     <div class="sheet-card-text">
                       <div class="sheet-card-name">
-                        {p().name}
+                        <span class="sheet-name">{p().name}</span>
                         <Show when={isMe()}><span class="sheet-you">You</span></Show>
                       </div>
                       <div class="sheet-card-bio">
                         {p().bio || (p().joined ? 'No bio yet' : `${p().posts.length} ${p().posts.length === 1 ? 'post' : 'posts'} here`)}
                       </div>
                     </div>
-                  </div>
+                  </>
                 )}
               </Show>
-
-              {/* dynamic island: you · really close to · them */}
-              <div class="sheet-island">
-                <Face person={me()} class="island-face" />
-                <span class="island-text">{props.person && !isMe() ? 'really close to' : `${props.count} here`}</span>
-                <Show when={props.person && !isMe() ? props.person : null}>
-                  {(p) => <Face person={p()} class="island-face" />}
-                </Show>
+              <div class="sheet-nav">
+                <button class="sheet-nav-btn" disabled title="Coming with the server">Followings</button>
+                <button class="sheet-nav-btn" disabled title="Coming with the server">Messages</button>
               </div>
             </div>
 

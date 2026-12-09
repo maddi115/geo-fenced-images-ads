@@ -48,8 +48,9 @@ geo-fenced-images-ads/
     │   ├── people.ts        who is in a zone (joined profiles + posters)
     │   ├── zones/           zone-types.ts, zones-store.ts, AdminZones.tsx, admin-zones.css
     │   ├── members/         member-types.ts, members-store.ts (joined profiles)
-    │   └── view/            ProfilesOverlay, AppleWatchGrid, Pager, ProfileSheet,
-    │                        SignUp, ProfileForm, look.ts, profiles.css
+    │   └── view/            ProfilesOverlay (top bar + page label), AppleWatchGrid (scroll),
+    │                        Pager, ProfileSheet (400 x 200), SignUp, ProfileForm, Face,
+    │                        look.ts, profiles.css
     ├── identity/          you: keys.ts (signing key), profile.ts (name, photo, bio), google.ts
     ├── payments/          checkout.ts + CheckoutModal.tsx + checkout.css (test mode)
     ├── shared/            images/ (JPEG XL, resize), work/ (anti-spam puzzle worker), dev-log.ts

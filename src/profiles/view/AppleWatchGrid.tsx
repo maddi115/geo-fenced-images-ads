@@ -1,44 +1,33 @@
+// The Apple Watch grid from proximity-profiles-solid, rebuilt for Solid 2 as a list you scroll:
+//   * rows of 1 · 3 · 2 · 3 · 2 · 2 (13 per page); you (or the newest person) top center
+//   * scroll down with the mouse wheel, trackpad or a finger; it glides and stops at the ends
+//   * faces grow near the top focus spot (original shrink rule, gentler); that face is selected
+//   * tap a face to select it and scroll it up to the focus spot
+//   * original circle size, spacing and pastel colors (look.ts); draws only while moving
+
 import { Component, createEffect, onSettled } from 'solid-js';
 import type { ZonePerson } from '../people';
 import { pastelFor } from './look';
 
-// The Apple Watch grid from proximity-profiles-solid, rebuilt for Solid 2:
-//   * same circle size, spacing, colors (look.ts) and shrink rule (1 - distance / 220, never below 0.3)
-//   * only circles fully inside the 350 x 350 box are drawn
-//   * the circle nearest the middle is the selected profile, also while you drag
-//   * springs back to the middle if you drag away from everyone
-// Differences: circles sit in hex rings (you in the middle, 6 around, 6 more), and the
-// canvas only draws while something moves: no loop running when it's still.
-
 const RADIUS = 55;
 const PADDING = 8;
-const SCALE_FACTOR = 220;
-const MIN_SCALE = 0.3;
-const BOX = 350;
-const SNAPBACK_MS = 1200;
-const CENTER_MS = 320;
+const SCALE_FACTOR = 420; // original 220: gentler, so every row stays readable
+const MIN_SCALE = 0.45;
+const GLIDE_DECAY_MS = 260;
+const SCROLL_TO_MS = 360;
 const PAGE_MS = 280;
 
 type Pt = { x: number; y: number };
 
-/** hex rings around the middle: ring 1 = 6 spots, ring 2 = 12 (corners first, so 13 looks even) */
-function hexRings(count: number): Pt[] {
-  const s = RADIUS * 2 + PADDING;
-  const out: Pt[] = [{ x: 0, y: 0 }];
-  const dirs = [0, 1, 2, 3, 4, 5].map((i) => ({ x: Math.cos((Math.PI / 3) * i), y: Math.sin((Math.PI / 3) * i) }));
-  for (let ring = 1; out.length < count; ring++) {
-    const spots: { p: Pt; corner: boolean }[] = [];
-    for (let side = 0; side < 6; side++) {
-      const a = dirs[side], b = dirs[(side + 2) % 6];
-      for (let step = 0; step < ring; step++) {
-        spots.push({
-          p: { x: (a.x * ring + b.x * step) * s, y: (a.y * ring + b.y * step) * s },
-          corner: step === 0,
-        });
-      }
-    }
-    for (const sp of [...spots.filter((x) => x.corner), ...spots.filter((x) => !x.corner)]) {
-      if (out.length < count) out.push(sp.p);
+/** the original honeycomb rows: 1, 3, 2, 3, 2... (x around 0, first row at y = 0) */
+function honeycomb(count: number): Pt[] {
+  const spacing = RADIUS * 2 + PADDING;
+  const rowGap = spacing * 0.866;
+  const out: Pt[] = [];
+  for (let row = 0; out.length < count; row++) {
+    const n = row === 0 ? 1 : row % 2 === 1 ? 3 : 2;
+    for (let col = 0; col < n && out.length < count; col++) {
+      out.push({ x: (col - (n - 1) / 2) * spacing, y: row * rowGap });
     }
   }
   return out;
@@ -50,21 +39,19 @@ export const AppleWatchGrid: Component<{
   people: ZonePerson[];
   myKey: string;
   page: number;
-  /** -1 = came from the page on the left, 1 = from the right, 0 = no slide */
+  /** -1 = came from the previous page, 1 = from the next, 0 = no slide */
   pageDir: number;
   onSelect: (key: string | null) => void;
-  /** a quick sideways flick: 1 = next page, -1 = previous */
-  onSwipe: (dir: number) => void;
 }> = (props) => {
   let canvas!: HTMLCanvasElement;
   let ctx: CanvasRenderingContext2D | null = null;
   let cssW = 0, cssH = 0, dpr = 1;
-  let box = { x: 0, y: 0, w: BOX, h: BOX };
+  let focus: Pt = { x: 0, y: 0 };     // where the selected face sits (top center)
   let circles: { x: number; y: number; color: string; person: ZonePerson }[] = [];
-  let offset: Pt = { x: 0, y: 0 };
-  let home: Pt = { x: 0, y: 0 }; // offset that puts the first circle in the middle
-  let slide = 0, fade = 1;        // page change animation
-  let lastCentered: string | null = null;
+  let scroll = 0, maxScroll = 0;      // how far down the list you are
+  let slide = 0, fade = 1;            // page change animation
+  let pinned: string | null = null;   // a tapped face stays selected until you scroll
+  let lastSelected: string | null = null;
   let anim = 0;
   // plain copies of the props, taken in the effect below (effects act on values, not reads)
   let people: ZonePerson[] = [];
@@ -72,27 +59,25 @@ export const AppleWatchGrid: Component<{
   const images = new Map<string, HTMLImageElement>();
 
   // ---------------------------------------------------------------- geometry
-  const boxCenter = () => ({ x: box.x + box.w / 2, y: box.y + box.h / 2 });
+  const screenOf = (c: Pt) => ({ x: focus.x + c.x + slide, y: focus.y + c.y - scroll });
   const scaleOf = (c: Pt) => {
-    const m = boxCenter();
-    const d = Math.hypot(c.x + offset.x - m.x, c.y + offset.y - m.y);
-    return Math.max(MIN_SCALE, 1 - d / SCALE_FACTOR);
+    const s = screenOf(c);
+    return Math.max(MIN_SCALE, 1 - Math.hypot(s.x - slide - focus.x, s.y - focus.y) / SCALE_FACTOR);
   };
-  const isVisible = (c: Pt) => {
-    const r = RADIUS * scaleOf(c);
-    const x = c.x + offset.x, y = c.y + offset.y;
-    return x - r >= box.x && x + r <= box.x + box.w && y - r >= box.y && y + r <= box.y + box.h;
+  const onScreen = (c: Pt) => {
+    const s = screenOf(c), r = RADIUS * scaleOf(c);
+    return s.y + r > 0 && s.y - r < cssH;
   };
-  const visible = () => circles.filter(isVisible);
-  const centered = () => {
-    const m = boxCenter();
+  const nearestToFocus = () => {
     let best: (typeof circles)[number] | null = null, bestD = Infinity;
-    for (const c of visible()) {
-      const d = Math.hypot(c.x + offset.x - m.x, c.y + offset.y - m.y);
+    for (const c of circles) {
+      const s = screenOf(c);
+      const d = Math.hypot(s.x - slide - focus.x, s.y - focus.y);
       if (d < bestD) { bestD = d; best = c; }
     }
     return best;
   };
+  const clamp = (v: number) => Math.max(0, Math.min(maxScroll, v));
 
   // ---------------------------------------------------------------- drawing (on demand)
   const image = (src: string) => {
@@ -106,23 +91,19 @@ export const AppleWatchGrid: Component<{
     return img.complete && img.naturalWidth ? img : null;
   };
 
-  /** notify = tell the parent which face is in the middle (only when the user moves the grid) */
+  /** notify = tell the parent which face is selected (only when the user moved the list) */
   function draw(notify = true) {
     if (!ctx) return;
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.clearRect(0, 0, cssW, cssH);
-    const mid = centered();
+    const sel = (pinned && circles.find((c) => c.person.key === pinned)) || nearestToFocus();
     ctx.save();
-    ctx.beginPath();
-    ctx.rect(box.x, box.y, box.w, box.h);
-    ctx.clip();
     ctx.globalAlpha = fade;
-    ctx.translate(offset.x + slide, offset.y);
-    const list = visible().sort((a, b) => scaleOf(a) - scaleOf(b)); // biggest on top
+    const list = circles.filter(onScreen).sort((a, b) => scaleOf(a) - scaleOf(b)); // biggest on top
     for (const c of list) {
-      const s = scaleOf(c);
+      const s = scaleOf(c), p = screenOf(c);
       ctx.save();
-      ctx.translate(c.x, c.y);
+      ctx.translate(p.x, p.y);
       ctx.scale(s, s);
       ctx.fillStyle = c.color;
       ctx.beginPath();
@@ -144,11 +125,11 @@ export const AppleWatchGrid: Component<{
         ctx.textBaseline = 'middle';
         ctx.fillText(c.person.name.charAt(0).toUpperCase(), 0, 3);
       }
-      if (mid === c) {
-        ctx.strokeStyle = 'rgba(255, 255, 255, 0.3)';
-        ctx.lineWidth = 3;
+      if (sel === c) {
+        ctx.strokeStyle = 'rgba(255, 255, 255, 0.85)';
+        ctx.lineWidth = 4;
         ctx.beginPath();
-        ctx.arc(0, 0, RADIUS, 0, Math.PI * 2);
+        ctx.arc(0, 0, RADIUS + 3, 0, Math.PI * 2);
         ctx.stroke();
       }
       if (c.person.key === me) {
@@ -165,15 +146,23 @@ export const AppleWatchGrid: Component<{
     }
     ctx.restore();
 
-    // the middle circle is the selected profile
-    const key = mid ? mid.person.key : null;
-    if (key !== lastCentered) {
-      lastCentered = key;
+    // "more below": a soft fade at the bottom while the list continues
+    if (scroll < maxScroll - 1) {
+      const g = ctx.createLinearGradient(0, cssH - 48, 0, cssH);
+      g.addColorStop(0, 'rgba(0,0,0,0)');
+      g.addColorStop(1, 'rgba(0,0,0,0.9)');
+      ctx.fillStyle = g;
+      ctx.fillRect(0, cssH - 48, cssW, 48);
+    }
+
+    const key = sel ? sel.person.key : null;
+    if (key !== lastSelected) {
+      lastSelected = key;
       if (notify) props.onSelect(key);
     }
   }
 
-  // ---------------------------------------------------------------- animation helpers
+  // ---------------------------------------------------------------- animation
   function animate(ms: number, step: (t: number) => void, done?: () => void) {
     cancelAnimationFrame(anim);
     const t0 = performance.now();
@@ -186,12 +175,25 @@ export const AppleWatchGrid: Component<{
     };
     anim = requestAnimationFrame(frame);
   }
-  const moveTo = (target: Pt, ms: number, done?: () => void) => {
-    const from = { ...offset };
-    animate(ms, (t) => { offset = { x: from.x + (target.x - from.x) * t, y: from.y + (target.y - from.y) * t }; }, done);
+  const scrollTo = (target: number, ms = SCROLL_TO_MS) => {
+    const from = scroll, to = clamp(target);
+    animate(ms, (t) => { scroll = from + (to - from) * t; });
   };
-  const offsetFor = (c: Pt) => { const m = boxCenter(); return { x: m.x - c.x, y: m.y - c.y }; };
-  const snapBackIfLost = () => { if (visible().length === 0) moveTo(home, SNAPBACK_MS); };
+  /** keep moving after a flick, slowing down, stopping at the ends */
+  function glide(velocity: number) {
+    cancelAnimationFrame(anim);
+    let v = velocity, last = performance.now();
+    const frame = (now: number) => {
+      const dt = Math.min(40, now - last);
+      last = now;
+      scroll = clamp(scroll + v * dt);
+      v *= Math.exp(-dt / GLIDE_DECAY_MS);
+      draw();
+      if (Math.abs(v) > 0.02 && scroll > 0 && scroll < maxScroll) anim = requestAnimationFrame(frame);
+      else anim = 0;
+    };
+    anim = requestAnimationFrame(frame);
+  }
 
   // ---------------------------------------------------------------- layout
   function resize() {
@@ -201,21 +203,20 @@ export const AppleWatchGrid: Component<{
     cssH = Math.max(1, r.height);
     canvas.width = Math.round(cssW * dpr);
     canvas.height = Math.round(cssH * dpr);
-    const w = Math.min(BOX, cssW - 16), h = Math.min(BOX, cssH - 16);
-    box = { x: (cssW - w) / 2, y: (cssH - h) / 2, w, h };
+    focus = { x: cssW / 2, y: Math.min(RADIUS + 18, cssH / 2) };
   }
 
-  function layout(keepKey: string | null) {
-    const pos = hexRings(people.length);
+  function layout(keepScroll: boolean) {
+    const pos = honeycomb(people.length);
     circles = people.map((person, i) => ({ ...pos[i], color: pastelFor(person.key), person }));
-    home = circles.length ? offsetFor(circles[0]) : offsetFor({ x: 0, y: 0 });
-    const keep = keepKey ? circles.find((c) => c.person.key === keepKey) : undefined;
-    offset = keep ? offsetFor(keep) : home;
+    maxScroll = circles.length ? circles[circles.length - 1].y : 0;
+    scroll = keepScroll ? clamp(scroll) : 0;
+    if (!keepScroll) pinned = null;
   }
 
   // a new page (or new people on this page): lay out again, slide in on page change.
-  // The parent already knows who is selected after a layout (the kept face, or the first one),
-  // so these redraws don't report back.
+  // The parent already knows who is selected after a layout (the first face), so these
+  // redraws don't report back.
   let lastPage = -1;
   let pageNow = 0;
   createEffect(
@@ -228,8 +229,8 @@ export const AppleWatchGrid: Component<{
       if (!ctx) return;
       const pageChanged = page !== lastPage;
       lastPage = page;
-      // keep the face in the middle, unless the page changed or someone new is first (e.g. you joined)
-      layout(pageChanged || firstChanged ? null : lastCentered);
+      // back to the top on a new page, or when someone new is first (e.g. you joined)
+      layout(!(pageChanged || firstChanged));
       if (pageChanged && dir !== 0) {
         animate(PAGE_MS, (t) => { slide = dir * 90 * (1 - t); fade = t; }, () => { slide = 0; fade = 1; });
       } else {
@@ -239,58 +240,70 @@ export const AppleWatchGrid: Component<{
   );
 
   // ---------------------------------------------------------------- input
-  let drag: { id: number; x: number; y: number; start: Pt; t: number; moved: boolean } | null = null;
-  const local = (e: PointerEvent) => {
-    const r = canvas.getBoundingClientRect();
-    return { x: e.clientX - r.left, y: e.clientY - r.top };
-  };
+  let drag: { id: number; y: number; start: number; moved: boolean; samples: { t: number; y: number }[] } | null = null;
   const onDown = (e: PointerEvent) => {
     if (drag) return;
     cancelAnimationFrame(anim);
     slide = 0; fade = 1;
     canvas.setPointerCapture(e.pointerId);
-    drag = { id: e.pointerId, x: e.clientX, y: e.clientY, start: { ...offset }, t: performance.now(), moved: false };
+    drag = { id: e.pointerId, y: e.clientY, start: scroll, moved: false, samples: [{ t: performance.now(), y: e.clientY }] };
   };
   const onMove = (e: PointerEvent) => {
     if (!drag || e.pointerId !== drag.id) return;
-    const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
-    if (Math.abs(dx) + Math.abs(dy) > 6) drag.moved = true;
-    offset = { x: drag.start.x + dx, y: drag.start.y + dy };
+    const dy = e.clientY - drag.y;
+    if (!drag.moved && Math.abs(dy) > 6) { drag.moved = true; pinned = null; }
+    if (!drag.moved) return;
+    scroll = clamp(drag.start - dy);
+    const now = performance.now();
+    drag.samples.push({ t: now, y: e.clientY });
+    while (drag.samples.length > 2 && now - drag.samples[0].t > 100) drag.samples.shift();
     draw();
   };
   const onUp = (e: PointerEvent) => {
     if (!drag || e.pointerId !== drag.id) return;
     const d = drag;
     drag = null;
-    const dx = e.clientX - d.x, dy = e.clientY - d.y;
-    const quick = performance.now() - d.t < 320;
     if (!d.moved) {
-      // tap: bring that circle to the middle (it becomes the selected profile)
-      const p = local(e);
-      const hit = visible().find((c) => Math.hypot(c.x + offset.x - p.x, c.y + offset.y - p.y) <= RADIUS * scaleOf(c));
-      if (hit) moveTo(offsetFor(hit), CENTER_MS);
+      // tap: select that face and bring its row up to the top
+      const r = canvas.getBoundingClientRect();
+      const x = e.clientX - r.left, y = e.clientY - r.top;
+      const hit = circles.filter(onScreen).find((c) => {
+        const s = screenOf(c);
+        return Math.hypot(s.x - x, s.y - y) <= RADIUS * scaleOf(c);
+      });
+      if (hit) {
+        pinned = hit.person.key;
+        draw();
+        scrollTo(hit.y);
+      }
       return;
     }
-    if (quick && Math.abs(dx) > 70 && Math.abs(dx) > Math.abs(dy) * 2) {
-      // sideways flick: change page (and put the grid back where it was)
-      offset = d.start;
-      props.onSwipe(dx < 0 ? 1 : -1);
-      draw();
-      return;
-    }
-    snapBackIfLost();
+    const a = d.samples[0], b = d.samples[d.samples.length - 1];
+    const v = b.t > a.t ? -(b.y - a.y) / (b.t - a.t) : 0; // px per ms, down the list = positive
+    if (Math.abs(v) > 0.15) glide(v);
+  };
+  const onWheel = (e: WheelEvent) => {
+    e.preventDefault();
+    pinned = null;
+    const dy = e.deltaMode === 1 ? e.deltaY * 32 : e.deltaY;
+    cancelAnimationFrame(anim);
+    slide = 0; fade = 1;
+    scroll = clamp(scroll + dy);
+    draw();
   };
 
   onSettled(() => {
     ctx = canvas.getContext('2d');
     resize();
-    layout(null);
+    layout(false);
     lastPage = pageNow;
     draw(false);
-    const ro = new ResizeObserver(() => { resize(); layout(lastCentered); draw(false); });
+    canvas.addEventListener('wheel', onWheel, { passive: false });
+    const ro = new ResizeObserver(() => { resize(); layout(true); draw(false); });
     ro.observe(canvas);
     return () => {
       cancelAnimationFrame(anim);
+      canvas.removeEventListener('wheel', onWheel);
       ro.disconnect();
     };
   });
@@ -303,7 +316,7 @@ export const AppleWatchGrid: Component<{
       onPointerMove={onMove}
       onPointerUp={onUp}
       onPointerCancel={onUp}
-      aria-label="Profiles in this zone. Drag to look around, tap a face to select it."
+      aria-label="Profiles on this page. Scroll down for more, tap a face to select it."
     />
   );
 };
