@@ -1,16 +1,21 @@
 import type { LatLng } from '../../domain/geo/geo-schemas';
-import type { Author, Post } from '../posts/post-schemas';
+import type { Post } from '../posts/post-schemas';
 import type { ProfileZone } from './zone-schemas';
+import type { Member } from './member-schemas';
 
-// Who is "in" a profile zone: everyone who has a post inside it right now.
-// (Live check-ins need the server, which comes in a later phase.)
+// Who is in a profile zone:
+//   1. people who added their profile with "Join zone" (you first)
+//   2. people who have a post inside the zone
+// Someone who did both shows up once, with their joined profile.
 
 export interface ZonePerson {
   key: string;
   name: string;
   avatar: string | null;
-  posts: Post[]; // their posts inside this zone, newest first
-  latest: number; // time of their newest post here
+  bio: string;
+  joined: boolean; // added their profile to this zone
+  posts: Post[];   // their posts inside this zone, newest first
+  latest: number;  // when they joined, or their newest post here
 }
 
 /** ray casting; fine for city-sized areas in plain lat/lng */
@@ -32,25 +37,40 @@ export function postSpot(p: Post): LatLng {
   return { lat: (Math.max(...lats) + Math.min(...lats)) / 2, lng: (Math.max(...lngs) + Math.min(...lngs)) / 2 };
 }
 
-export function peopleInZone(zone: Pick<ProfileZone, 'coordinates'>, posts: readonly Post[]): ZonePerson[] {
+export function peopleInZone(
+  zone: Pick<ProfileZone, 'id' | 'coordinates'>,
+  posts: readonly Post[],
+  members: readonly Member[] = [],
+  myKey = '',
+  now = Date.now(),
+): ZonePerson[] {
   const byKey = new Map<string, ZonePerson>();
+
+  for (const m of members) {
+    if (m.zoneId !== zone.id || m.expiresAt <= now) continue;
+    byKey.set(m.key, { key: m.key, name: m.name, avatar: m.avatar, bio: m.bio, joined: true, posts: [], latest: m.joinedAt });
+  }
+
   for (const p of posts) {
     if (!insideRing(zone.coordinates, postSpot(p))) continue;
-    const a: Author = p.author;
+    const a = p.author;
     let person = byKey.get(a.key);
     if (!person) {
-      person = { key: a.key, name: a.name, avatar: a.avatar, posts: [], latest: 0 };
+      person = { key: a.key, name: a.name, avatar: a.avatar, bio: '', joined: false, posts: [], latest: 0 };
       byKey.set(a.key, person);
     }
     person.posts.push(p);
-    if (p.createdAt >= person.latest) {
+    if (!person.joined && p.createdAt >= person.latest) {
       // the newest post has their current name and picture
       person.latest = p.createdAt;
       person.name = a.name;
       person.avatar = a.avatar;
     }
   }
+
   const people = [...byKey.values()];
   for (const person of people) person.posts.sort((x, y) => y.createdAt - x.createdAt);
-  return people.sort((x, y) => y.latest - x.latest);
+  // you first, then joined profiles, then posters; newest first within each
+  const rank = (p: ZonePerson) => (p.key === myKey ? 0 : p.joined ? 1 : 2);
+  return people.sort((x, y) => rank(x) - rank(y) || y.latest - x.latest);
 }

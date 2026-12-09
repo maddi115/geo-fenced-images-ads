@@ -11,8 +11,9 @@ import { PickLocation } from '../components/map/PickLocation';
 import { ProfilesOverlay } from '../components/profiles/ProfilesOverlay';
 import { AdminZones } from '../components/profiles/AdminZones';
 import {
-  zones, isAdmin, adminRequested, adminDraw, pendingZone, zoneActions,
+  zones, isAdmin, adminRequested, adminDraw, pendingZone, myKey, zoneActions,
 } from '../../use-cases/profiles/zones-store';
+import { members } from '../../use-cases/profiles/members-store';
 import { peopleInZone } from '../../use-cases/profiles/people';
 import type { EngineArea } from '../../infrastructure/engine/engine';
 import { MAP_CONFIG } from '../../config-new/constants';
@@ -131,7 +132,7 @@ export const MapScreen: Component = () => {
       const e = eng();
       if (!e) return null;
       const list: EngineArea[] = zones.map((z) => {
-        const n = peopleInZone(z, posts).length;
+        const n = peopleInZone(z, posts, members, myKey()).length;
         return { id: z.id, label: z.name, detail: n ? `${n} ${n === 1 ? 'person' : 'people'}` : '', coordinates: snapshot(z.coordinates) };
       });
       const p = pendingZone();

@@ -48,7 +48,29 @@ No Leaflet, no MapLibre, no Supabase, no Next.js. Old versions live in `archive/
   paste it into `ADMIN_KEYS`, rebuild. (In `npm run dev`, `?admin` makes you admin for testing.)
 - Publish zones: draw and name them, press **Copy zones file**, paste into
   `public/profile-zones.json`, deploy. The C server will replace this file later.
-- Who shows up: people with a post inside the zone. Live check-ins and messages need the server.
+- Who shows up: people who added their profile ("Join zone"; you first), then people with a
+  post inside the zone. 13 per page.
+- Until the server exists, a joined profile is only visible on the device that joined.
+
+## Profiles view (the look of proximity-profiles-solid)
+
+- Black screen. Top: the Apple Watch grid (`AppleWatchGrid.tsx`, canvas, draws only while
+  moving). Bottom: the sheet (`ProfileSheet.tsx`): Welcome → sign-up → "Live at …".
+- Sign-up: name (1–5 letters), photo, bio, signed with your key (`members-store.ts`).
+  Joined profiles leave on their own after `PROFILE_ZONES.JOIN_HOURS`.
+- Followings, Messages, Pulse, Reveal, Slap and Follow are shown greyed out ("soon"):
+  they need payments and the server.
+
+## Sign up with Google (optional, free)
+
+1. Go to console.cloud.google.com, make a project (any name).
+2. APIs & Services → OAuth consent screen: External, app name, your email. Save.
+3. APIs & Services → Credentials → Create credentials → OAuth client ID → Web application.
+4. Authorized JavaScript origins: `http://localhost:3000` (and your real domain later).
+5. Copy the Client ID into `GOOGLE_CLIENT_ID` in `src/config-new/constants.ts`.
+
+Empty `GOOGLE_CLIENT_ID` = the Google button is hidden. Google only fills in the name and
+photo; nothing from Google is saved. The C server will check Google sign-ins properly later.
 
 ## Folders
 
@@ -58,10 +80,12 @@ src/
   config-new/           constants (sizes, zoom levels, prices, limits)
   domain/geo/           lat/lng types
   use-cases/posts/      post types, signing, drafts, the posts store
-  use-cases/profiles/   profile zones (signed by the admin), who is in a zone
+  use-cases/profiles/   profile zones (signed by the admin), joined profiles (signed by each
+                        person), who is in a zone
   infrastructure/       engine bridge, identity (keys, profile), images (resize, JPEG XL),
                         location, payments (test mode), storage, background work
-  ui-new/               App, map screen, post composer, checkout, profiles view, admin panel
+  ui-new/               App, map screen, post composer, checkout
+  ui-new/components/profiles/  profiles view: grid, pager, sheet, welcome, sign-up, admin panel
 public/profile-zones.json  published profile zones (admin-signed)
 engine/                 C++ map engine source + build script
 public/engine.wasm      compiled engine (committed)
@@ -72,7 +96,9 @@ archive/                old versions, not used
 
 1. Clean up: archive old files, remove unused packages. **Done**
 2. Upgrade to Solid 2. **Done**
-3. Profiles: admin-only zones; tap one and the profiles view covers the screen. **Done**
-4. C server (freak-kit): posts by map area, server checks, images, Google sign-in, zones and check-ins
+3. Profiles: admin-only zones; tap one and the profiles view covers the screen;
+   original black look, 13 per page, sign up and join. **Done**
+4. C server (freak-kit): posts by map area, server checks, images, Google sign-in check,
+   zones and joined profiles shared between everyone
 5. Payments: Stripe (test mode first)
 6. Ship: release file, Caddy, droplet, Cloudflare

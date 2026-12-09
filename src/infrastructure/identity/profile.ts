@@ -7,6 +7,8 @@ import { PROFILE } from '../../config-new/constants';
 
 const NAME_KEY = 'geofence-studio:username:v1';
 const AVATAR_KEY = 'geofence-studio:avatar:v1';
+const BIO_KEY = 'geofence-studio:bio:v1';
+const SIGNED_UP_KEY = 'geofence-studio:signed-up:v1';
 const EMOJIS = ['⭐', '🔥', '💎', '🚀', '🌙', '⚡', '🎮', '🎯', '🎨', '🎵', '🎸', '🍄', '🌵', '🌊', '🍀', '🦋'];
 
 const pick = <T,>(a: readonly T[]) => a[Math.floor(Math.random() * a.length)];
@@ -47,8 +49,31 @@ function initialName() {
 
 const [username, setUsernameSignal] = createSignal(initialName());
 const [avatar, setAvatarSignal] = createSignal<string | null>(load(AVATAR_KEY));
+const [bio, setBioSignal] = createSignal(load(BIO_KEY) ?? '');
+// finished the sign-up (name, photo, bio) in the profiles view
+const [signedUp, setSignedUpSignal] = createSignal(load(SIGNED_UP_KEY) === '1');
 
-export { username, avatar };
+export { username, avatar, bio, signedUp };
+
+/** keeps line breaks out and trims to the limit */
+export const cleanBio = (text: string) => text.replace(/\s+/g, ' ').trim().slice(0, PROFILE.BIO_MAX);
+
+export function setBio(text: string) {
+  const clean = cleanBio(text);
+  save(BIO_KEY, clean || null);
+  setBioSignal(clean);
+}
+
+export function markSignedUp() {
+  save(SIGNED_UP_KEY, '1');
+  setSignedUpSignal(true);
+}
+
+/** a username from any name (e.g. from Google): first 1-5 letters A-Z, or null */
+export function lettersFrom(name: string): string | null {
+  const letters = name.normalize('NFD').replace(/[^A-Za-z]/g, '').slice(0, PROFILE.NAME_MAX_LETTERS);
+  return letters ? letters.charAt(0).toUpperCase() + letters.slice(1) : null;
+}
 
 /** the part people typed, without #1234⭐ */
 export const shortName = (full: string) => full.split('#')[0];
@@ -63,7 +88,7 @@ export function setName(name: string): string | null {
 }
 
 /** Makes a tiny square profile picture (64px) so it can travel inside every post */
-export async function setAvatarFile(file: File | undefined): Promise<string | null> {
+export async function setAvatarFile(file: Blob | undefined): Promise<string | null> {
   if (!file) return null;
   if (!file.type.startsWith('image/')) return 'Please pick an image file.';
   let bmp: ImageBitmap;

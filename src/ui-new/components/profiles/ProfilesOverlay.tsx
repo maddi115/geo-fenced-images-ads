@@ -1,36 +1,33 @@
-import { Component, For, Show, createEffect, createMemo, createSignal, onSettled } from 'solid-js';
+import { Component, Show, createEffect, createMemo, createSignal, onSettled } from 'solid-js';
 import { posts } from '../../../use-cases/posts/posts-store';
-import { LIFETIME_LABEL } from '../../../config-new/constants';
+import { PROFILE_ZONES } from '../../../config-new/constants';
 import { zones, openZone, myKey, zoneActions } from '../../../use-cases/profiles/zones-store';
+import { members, myMemberIn } from '../../../use-cases/profiles/members-store';
 import { peopleInZone } from '../../../use-cases/profiles/people';
-import type { Post } from '../../../use-cases/posts/post-schemas';
-import { avatarColor } from '../../../infrastructure/identity/profile';
-import { Honeycomb } from './Honeycomb';
+import { AppleWatchGrid } from './AppleWatchGrid';
+import { Pager } from './Pager';
+import { ProfileSheet } from './ProfileSheet';
 import './profiles.css';
 
-// Full-screen profiles view for a profile zone. It grows out of the spot you tapped
-// (a circle that opens to cover the whole screen) and shrinks back into it when closed.
+// Full-screen profiles view for a profile zone (the look of proximity-profiles-solid):
+// black screen, Apple Watch grid on top (13 per page), the profile sheet at the bottom.
+// It grows out of the spot you tapped on the map and shrinks back into it when closed.
 
 type Phase = 'closed' | 'enter' | 'open' | 'closing';
+type Shown = { id: string; from: { x: number; y: number } };
 const HISTORY_MARK = 'geofence-profiles';
-
-const KIND_LABEL: Record<Post['kind'], string> = { pixel: 'Red pixel', icon: 'Custom icon', zone: 'Zone image' };
-
-function timeAgo(t: number, now = Date.now()) {
-  const min = Math.floor((now - t) / 60e3);
-  if (min < 1) return 'just now';
-  if (min < 60) return `${min}m ago`;
-  const h = Math.floor(min / 60);
-  return h < 24 ? `${h}h ago` : `${Math.floor(h / 24)}d ago`;
-}
+const PER_PAGE = PROFILE_ZONES.PER_PAGE;
 
 export const ProfilesOverlay: Component = () => {
   const [phase, setPhase] = createSignal<Phase>('closed');
   // what's on screen; stays while the closing animation plays
-  const [shown, setShownSignal] = createSignal<{ id: string; from: { x: number; y: number } } | null>(null);
+  const [shown, setShownSignal] = createSignal<Shown | null>(null);
   let showing = false; // plain copy of `shown` for the effect below (effects act on values, not reads)
-  const setShown = (v: { id: string; from: { x: number; y: number } } | null) => { showing = !!v; setShownSignal(v); };
-  const [selected, setSelected] = createSignal<string | null>(null);
+  const setShown = (v: Shown | null) => { showing = !!v; setShownSignal(v); };
+  const [page, setPage] = createSignal(0);
+  const [pageDir, setPageDir] = createSignal(0);
+  // the face the user moved to the middle, and who was first then (so it resets when you join)
+  const [picked, setPicked] = createSignal<{ key: string | null; first: string | null } | null>(null);
   let root: HTMLDivElement | undefined;
   let closeTimer = 0;
 
@@ -40,14 +37,35 @@ export const ProfilesOverlay: Component = () => {
   });
   const people = createMemo(() => {
     const z = zone();
-    return z ? peopleInZone(z, posts) : [];
+    return z ? peopleInZone(z, posts, members, myKey()) : [];
+  });
+  const pages = createMemo(() => Math.max(1, Math.ceil(people().length / PER_PAGE)));
+  const pagePeople = createMemo(() => people().slice(page() * PER_PAGE, page() * PER_PAGE + PER_PAGE));
+  // selected profile: the one the user picked if it's still on this page, otherwise the first one
+  const selected = createMemo(() => {
+    const list = pagePeople();
+    const p = picked();
+    const first = list[0]?.key ?? null;
+    return p && p.first === first && list.some((x) => x.key === p.key) ? p.key : first;
   });
   const person = createMemo(() => people().find((p) => p.key === selected()) ?? null);
+  const joined = createMemo(() => {
+    const z = zone();
+    members.length; // re-check when members change
+    return !!z && !!myMemberIn(z.id, myKey());
+  });
+
+  const goPage = (next: number) => {
+    const n = Math.max(0, Math.min(pages() - 1, next));
+    if (n === page()) return;
+    setPageDir(n > page() ? 1 : -1);
+    setPage(n);
+  };
 
   const finishClose = () => {
     clearTimeout(closeTimer);
     setShown(null);
-    setSelected(null);
+    setPicked(null);
     setPhase('closed');
   };
 
@@ -58,7 +76,9 @@ export const ProfilesOverlay: Component = () => {
       if (oz) {
         clearTimeout(closeTimer);
         setShown(oz);
-        setSelected(null);
+        setPicked(null);
+        setPage(0);
+        setPageDir(0);
         setPhase('enter');
         // two frames: the browser paints the small circle first, then animates it open
         requestAnimationFrame(() => requestAnimationFrame(() => setPhase('open')));
@@ -70,18 +90,26 @@ export const ProfilesOverlay: Component = () => {
     },
   );
 
-  // ✕, Esc and the phone's back button all close it (and keep browser history tidy)
+  // fewer people than before (someone left): stay on a page that exists
+  createEffect(
+    () => (page() > pages() - 1 ? pages() - 1 : -1),
+    (last) => { if (last >= 0) { setPageDir(-1); setPage(last); } },
+  );
+
+  // Map button, Esc and the phone's back button all close it (and keep browser history tidy)
   const requestClose = () => {
     if (history.state?.[HISTORY_MARK] === true) history.back(); // popstate below closes it
     else zoneActions.close();
   };
 
   onSettled(() => {
+    const typing = (t: EventTarget | null) => t instanceof HTMLInputElement || t instanceof HTMLTextAreaElement;
     const onPop = () => { if (openZone()) zoneActions.close(); };
     const onKey = (e: KeyboardEvent) => {
-      if (e.key !== 'Escape' || !openZone()) return;
-      if (selected()) setSelected(null);
-      else requestClose();
+      if (!openZone()) return;
+      if (e.key === 'Escape') requestClose();
+      else if (e.key === 'ArrowRight' && !typing(e.target)) goPage(page() + 1);
+      else if (e.key === 'ArrowLeft' && !typing(e.target)) goPage(page() - 1);
     };
     window.addEventListener('popstate', onPop);
     window.addEventListener('keydown', onKey);
@@ -113,72 +141,44 @@ export const ProfilesOverlay: Component = () => {
           onTransitionEnd={(e) => { if (e.target === root && phase() === 'closing') finishClose(); }}
         >
           <div class="profiles-content">
-            <header class="profiles-header">
-              <button class="profiles-back" onClick={requestClose} aria-label="Back to the map">
-                <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
-                  <path fill="currentColor" d="M15.4 5.4 14 4l-8 8 8 8 1.4-1.4L8.8 12z" />
-                </svg>
-                Map
-              </button>
-              <div class="profiles-title">
-                <span class="profiles-live" />
-                <span>{zone()?.name ?? 'Zone'}</span>
-              </div>
-              <div class="profiles-count">
-                {people().length} {people().length === 1 ? 'person' : 'people'}
-              </div>
-            </header>
+            <button class="profiles-back" onClick={requestClose} aria-label="Back to the map">
+              <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
+                <path fill="currentColor" d="M15.4 5.4 14 4l-8 8 8 8 1.4-1.4L8.8 12z" />
+              </svg>
+              Map
+            </button>
 
-            <Show
-              when={people().length > 0}
-              fallback={
-                <div class="profiles-empty">
-                  <div class="profiles-empty-ring" />
-                  <div class="profiles-empty-title">No one here yet</div>
-                  <div class="profiles-empty-text">People show up here when they post inside this zone.</div>
-                </div>
-              }
-            >
-              <Honeycomb people={people()} selected={selected()} myKey={myKey()} onSelect={setSelected} />
-              <div class="profiles-hint">Drag to look around · tap a face</div>
-            </Show>
-
-            <Show when={person()}>
-              {(p) => (
-                <div class="profile-sheet">
-                  <button class="profile-sheet-close" onClick={() => setSelected(null)} aria-label="Close profile">✕</button>
-                  <div class="profile-sheet-top">
-                    <div class="profile-sheet-face" style={{ background: avatarColor(p().key) }}>
-                      <Show when={p().avatar} fallback={<span>{p().name.charAt(0).toUpperCase()}</span>}>
-                        {(src) => <img src={src()} alt="" />}
-                      </Show>
-                    </div>
-                    <div>
-                      <div class="profile-sheet-name">
-                        {p().name}
-                        <Show when={p().key === myKey()}><span class="profile-you">You</span></Show>
-                      </div>
-                      <div class="profile-sheet-meta">
-                        {p().posts.length} {p().posts.length === 1 ? 'post' : 'posts'} here · last {timeAgo(p().latest)}
-                      </div>
-                    </div>
+            <div class="profiles-grid-area">
+              <Show
+                when={people().length > 0}
+                fallback={
+                  <div class="profiles-empty">
+                    <div class="profiles-empty-ring" />
+                    <div class="profiles-empty-text">No one here yet</div>
                   </div>
-                  <ul class="profile-posts">
-                    <For each={p().posts.slice(0, 5)}>
-                      {(post) => (
-                        <li>
-                          <span class={['profile-post-kind', post.kind]} />
-                          <span class="profile-post-text">{post.comment}</span>
-                          <span class="profile-post-time">
-                            {timeAgo(post.createdAt)} · {KIND_LABEL[post.kind]} ({LIFETIME_LABEL[post.kind]})
-                          </span>
-                        </li>
-                      )}
-                    </For>
-                  </ul>
-                </div>
-              )}
-            </Show>
+                }
+              >
+                <AppleWatchGrid
+                  people={pagePeople()}
+                  myKey={myKey()}
+                  page={page()}
+                  pageDir={pageDir()}
+                  onSelect={(key) => setPicked({ key, first: pagePeople()[0]?.key ?? null })}
+                  onSwipe={(dir) => goPage(page() + dir)}
+                />
+              </Show>
+            </div>
+
+            <Pager page={page()} pages={pages()} onPage={goPage} />
+
+            <ProfileSheet
+              zoneId={zone()?.id ?? ''}
+              zoneName={zone()?.name ?? 'this zone'}
+              count={people().length}
+              person={person()}
+              myKey={myKey()}
+              joined={joined()}
+            />
           </div>
         </div>
       )}

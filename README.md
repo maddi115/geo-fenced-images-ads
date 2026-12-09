@@ -84,10 +84,11 @@ Force the WebGL2 renderer to compare: `http://localhost:3000/?renderer=webgl`
 
 ## Profile zones
 
-Purple areas only the admin can add, around busy places. Tap one and a full-screen profiles
-view grows out of the spot you tapped: everyone who posted inside the zone, in an
-"Apple Watch" grid (the face nearest the middle is biggest). Tap a face to see their posts there.
-Esc, the Map button or the phone's back button close it.
+Purple areas only the admin can add, around busy places. Tap one and a black full-screen
+profiles view grows out of the spot you tapped (the look of proximity-profiles-solid):
+the Apple Watch grid on top (13 per page, the face in the middle is the selected one) and
+the profile sheet below. First visit shows the Welcome screen, then sign up (Google or a
+name + photo), add a bio and join. Esc, the Map button or the phone's back button close it.
 
 Admin setup and publishing: see `NOTES.md`.
 

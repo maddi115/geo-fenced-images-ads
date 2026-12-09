@@ -81,6 +81,7 @@ export const PROFILE = {
   NAME_MAX_LETTERS: 5,
   AVATAR_PX: 64,
   AVATAR_MAX_CHARS: 12000, // the picture travels inside every post, so it stays tiny
+  BIO_MAX: 80,
 } as const;
 
 // Profile zones: busy places (a stadium, a campus) where tapping shows who is there.
@@ -92,4 +93,11 @@ export const PROFILE_ZONES = {
   ADMIN_KEYS: [] as string[],
   FILE: 'profile-zones.json', // in public/; the server will replace this file later
   NAME_MAX: 32,
+  PER_PAGE: 13,      // profiles per page in the profiles view
+  JOIN_HOURS: 4,     // a joined profile leaves the zone on its own after this long
 } as const;
+
+// "Sign up with Google": paste your OAuth Client ID here (Google Cloud Console ->
+// APIs & Services -> Credentials -> OAuth client ID -> Web application). Free.
+// Empty = the Google button is hidden and people sign up with a name + photo.
+export const GOOGLE_CLIENT_ID = '';
