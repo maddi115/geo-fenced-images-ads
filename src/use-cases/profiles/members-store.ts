@@ -117,6 +117,11 @@ export const memberActions = {
     saveLocal(list.map((m) => (m === old ? mine : m)));
   },
 
+  /** remove everyone's joined profile except one person's (used by the dev demo button) */
+  clearExcept(key: string) {
+    replace(snapshot(members).filter((m) => m.key === key));
+  },
+
   /** profiles from elsewhere (the server, later): checked, then merged in */
   async receiveMembers(raws: unknown[]): Promise<number> {
     const good = await verified(raws);

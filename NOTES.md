@@ -61,6 +61,13 @@ No Leaflet, no MapLibre, no Supabase, no Next.js. Old versions live in `archive/
 - Followings, Messages, Pulse, Reveal, Slap and Follow are shown greyed out ("soon"):
   they need payments and the server.
 
+## Demo profiles (only in `npm run dev`)
+
+Admin panel → **Fill zones with demo profiles**: adds 25 sample profiles (cartoon faces made
+in the browser with DiceBear Avataaars) to every zone, sets your photo from
+`MY_DEMO_PHOTO` in `src/dev/demo-profiles.ts`, and joins you, which makes 2 full pages.
+**Remove demo** takes them out again. None of this is in a real build.
+
 ## Sign up with Google (optional, free)
 
 1. Go to console.cloud.google.com, make a project (any name).

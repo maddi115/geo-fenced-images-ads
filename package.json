@@ -29,6 +29,8 @@
     "zod": "^4.3.5"
   },
   "devDependencies": {
+    "@dicebear/collection": "^9.4.3",
+    "@dicebear/core": "^9.4.3",
     "@solidjs/vite-plugin": "^3.0.1",
     "@webgpu/types": "^0.1.74",
     "typescript": "^5.9.3",

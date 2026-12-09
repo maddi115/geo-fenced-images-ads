@@ -79,7 +79,7 @@ export const TRUST = {
 // Username + profile picture
 export const PROFILE = {
   NAME_MAX_LETTERS: 5,
-  AVATAR_PX: 64,
+  AVATAR_PX: 96, // sharp in the profiles grid's big circles, still small enough to travel in posts
   AVATAR_MAX_CHARS: 12000, // the picture travels inside every post, so it stays tiny
   BIO_MAX: 80,
 } as const;

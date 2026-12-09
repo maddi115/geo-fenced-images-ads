@@ -450,6 +450,7 @@
 .admin-btn.primary:hover { background: #6d28d9; }
 .admin-btn.active { background: #4c1d95; border-color: #4c1d95; color: #fff; }
 .admin-message { color: #6d28d9; font-weight: 500; }
+.admin-demo { border-top: 1px dashed #ddd6fe; padding-top: 8px; display: flex; flex-direction: column; gap: 6px; }
 .admin-key { font-family: ui-monospace, monospace; font-size: 11px; word-break: break-all; color: #6b7280; }
 
 @media (max-width: 640px) {

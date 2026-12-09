@@ -87,7 +87,7 @@ export function setName(name: string): string | null {
   return null;
 }
 
-/** Makes a tiny square profile picture (64px) so it can travel inside every post */
+/** Makes a small square profile picture (PROFILE.AVATAR_PX) so it can travel inside every post */
 export async function setAvatarFile(file: Blob | undefined): Promise<string | null> {
   if (!file) return null;
   if (!file.type.startsWith('image/')) return 'Please pick an image file.';
@@ -106,7 +106,8 @@ export async function setAvatarFile(file: Blob | undefined): Promise<string | nu
   bmp.close();
   let url = c.toDataURL('image/webp', 0.8);
   if (!url.startsWith('data:image/webp')) url = c.toDataURL('image/jpeg', 0.8);
-  if (url.length > PROFILE.AVATAR_MAX_CHARS) url = c.toDataURL('image/jpeg', 0.5);
+  if (url.length > PROFILE.AVATAR_MAX_CHARS) url = c.toDataURL('image/webp', 0.6);
+  if (!url.startsWith('data:image/webp') || url.length > PROFILE.AVATAR_MAX_CHARS) url = c.toDataURL('image/jpeg', 0.5);
   if (url.length > PROFILE.AVATAR_MAX_CHARS) return 'That picture is too detailed. Try another one.';
   save(AVATAR_KEY, url);
   setAvatarSignal(url);

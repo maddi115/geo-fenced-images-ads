@@ -3,6 +3,8 @@ import {
   zones, isAdmin, adminDraw, pendingZone, adminMessage, myKey, zoneActions,
 } from '../../../use-cases/profiles/zones-store';
 import { PROFILE_ZONES } from '../../../config-new/constants';
+import { markSignedUp } from '../../../infrastructure/identity/profile';
+import { memberActions } from '../../../use-cases/profiles/members-store';
 
 // Admin only: draw, name and delete profile zones. Shown when this browser's key is an
 // admin key, or with ?admin in the address (to see your key and set yourself up).
@@ -11,6 +13,38 @@ export const AdminZones: Component = () => {
 
   const save = async () => {
     if (await zoneActions.savePending(name())) setName('');
+  };
+
+  // DEV ONLY (npm run dev): fill every zone with 25 sample profiles + your demo photo = 2 pages.
+  // In a real build loadDemo is null, so the demo code (and its avatar library) isn't included.
+  const loadDemo = import.meta.env.DEV ? () => import('../../../dev/demo-profiles') : null;
+  const [demoNote, setDemoNote] = createSignal('');
+  const [demoBusy, setDemoBusy] = createSignal(false);
+  const fillDemo = async () => {
+    if (!loadDemo || !zones.length) return;
+    setDemoBusy(true);
+    setDemoNote('Making sample profiles…');
+    try {
+      const demo = await loadDemo();
+      let added = 0;
+      for (const z of zones) added += await demo.addDemoProfiles(z.id);
+      setDemoNote('Getting your photo…');
+      const photoError = await demo.useMyDemoPhoto();
+      markSignedUp();
+      await memberActions.join(zones[zones.length - 1].id); // you, first in the newest zone
+      setDemoNote(`Added ${added} sample profiles${photoError ? `. ${photoError}` : ' and your photo'}. Tap a zone.`);
+    } catch (e) {
+      console.error(e);
+      setDemoNote('Something went wrong making the sample profiles (see the console).');
+    } finally {
+      setDemoBusy(false);
+    }
+  };
+  const clearDemo = async () => {
+    if (!loadDemo) return;
+    const demo = await loadDemo();
+    demo.removeDemoProfiles(myKey());
+    setDemoNote('Sample profiles removed');
   };
 
   return (
@@ -101,6 +135,21 @@ export const AdminZones: Component = () => {
 
       <Show when={adminMessage()}>
         <div class="admin-message">{adminMessage()}</div>
+      </Show>
+
+      <Show when={import.meta.env.DEV && isAdmin()}>
+        <div class="admin-demo">
+          <div class="admin-text"><b>Demo</b> (only in npm run dev)</div>
+          <div class="admin-row">
+            <button class="admin-btn" onClick={fillDemo} disabled={demoBusy() || zones.length === 0}>
+              Fill zones with demo profiles
+            </button>
+            <button class="admin-btn" onClick={clearDemo} disabled={demoBusy()}>Remove demo</button>
+          </div>
+          <Show when={demoNote()}>
+            <div class="admin-message">{demoNote()}</div>
+          </Show>
+        </div>
       </Show>
     </div>
   );
