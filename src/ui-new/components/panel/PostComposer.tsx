@@ -93,14 +93,16 @@ const isPhone = () => window.matchMedia('(max-width: 640px)').matches;
 
 export const PostComposer: Component = () => {
   // phones: start folded so the map has the screen
-  const [collapsed, setCollapsed] = createSignal(isPhone());
+  const [collapsed, setCollapsedSignal] = createSignal(isPhone());
+  let collapsedNow = isPhone(); // plain copy for the effect below (effects act on values, not reads)
+  const setCollapsed = (v: boolean) => { collapsedNow = v; setCollapsedSignal(v); };
   // phones: fold away while placing / drawing on the map, reopen when done
   let autoFolded = false;
   createEffect(
     () => draft.placing || picking() || !!drawMode(),
     (busyOnMap) => {
       if (!isPhone()) return;
-      if (busyOnMap && !collapsed()) { autoFolded = true; setCollapsed(true); }
+      if (busyOnMap && !collapsedNow) { autoFolded = true; setCollapsed(true); }
       else if (!busyOnMap && autoFolded) { autoFolded = false; setCollapsed(false); }
     },
     { defer: true },

@@ -499,6 +499,45 @@ void updateHover(float sx, float sy) {
   }
 }
 
+// ---------------------------------------------------------------- profile zones
+// Purple areas only the admin can add (busy places like a stadium or a campus).
+// Tapping one opens the profiles view in JS. Drawn under the posts.
+struct Area {
+  Merc origin{}, center{};
+  Merc top{};                  // middle of the top edge: where the name pill sits
+  std::vector<Merc> ring;      // merc, for hit testing
+  Mesh fill, outline;
+  int labelTex = 0, lw = 0, lh = 0; // name pill, made by JS (C++ owns it)
+};
+std::vector<Area> areas;
+int hoveredArea = -1;          // mouse is over it (desktop): drawn a bit stronger
+const RGBA areaFill = hex(0x8b5cf6, 0.16f);
+const RGBA areaFillHover = hex(0x8b5cf6, 0.26f);
+const RGBA areaBorder = hex(0x7c3aed);
+
+void destroyArea(Area& a) {
+  a.fill.destroy();
+  a.outline.destroy();
+  if (a.labelTex) gfx_tex_delete(a.labelTex);
+  a.labelTex = 0;
+}
+
+// which profile zone is at this screen point (device px)? the name pill counts too
+int hitArea(float sx, float sy) {
+  Merc m = screenToMerc(sx, sy);
+  for (int i = int(areas.size()) - 1; i >= 0; i--) {
+    const Area& a = areas[i];
+    if (a.labelTex) {
+      double cx, cy;
+      mercToScreen(a.top, cx, cy);
+      cy += a.lh / 2.0 + 6 * cam.dpr;
+      if (std::fabs(sx - cx) <= a.lw / 2.0 && std::fabs(sy - cy) <= a.lh / 2.0) return i;
+    }
+    if (pointInRing(a.ring, m)) return i;
+  }
+  return -1;
+}
+
 // ---------------------------------------------------------------- cross streets
 // Finds the nearest intersection of two differently named streets around a point,
 // using street names from z14 vector tiles. Returns false while the tile is still loading.
@@ -754,7 +793,23 @@ void drawPosts() {
   const double gap = cfg.labelGap * cam.dpr;
   const double dot = 8 * cam.dpr;                // small marker left at the focused spot
 
-  // zones first (they sit on the ground), then markers and labels on top
+  // profile zones lowest, then paid zones (they sit on the ground), then markers and labels on top
+  for (size_t i = 0; i < areas.size(); i++) {
+    const Area& ar = areas[i];
+    float a = std::max(0.35f, others);
+    RGBA f = int(i) == hoveredArea ? areaFillHover : areaFill;
+    Xform x = localXform(ar.origin);
+    gfx_solid(ar.fill.id, x.ox, x.oy, x.scale, f.r, f.g, f.b, f.a * a);
+    gfx_line(ar.outline.id, x.ox, x.oy, x.scale, 2.5f * cam.dpr, areaBorder.r, areaBorder.g, areaBorder.b, 0.9f * a);
+  }
+  for (size_t i = 0; i < areas.size(); i++) {
+    const Area& ar = areas[i];
+    if (!ar.labelTex) continue;
+    double cx, cy;
+    mercToScreen(ar.top, cx, cy); // just inside the top edge, away from posts in the middle
+    drawQuad(ar.labelTex, std::round(cx - ar.lw / 2.0), std::round(cy + 6 * cam.dpr), ar.lw, ar.lh, std::max(0.35f, others));
+  }
+
   for (size_t i = 0; i < posts.size(); i++) {
     Post& p = posts[i];
     if (p.kind != P_ZONE) continue;
@@ -1152,6 +1207,52 @@ EXPORT(engine_set_preview) void engine_set_preview(const double* coords, int n, 
     previewLine = upload(lv, 4, nullptr);
   }
   dirty = true;
+}
+
+// ---- profile zones (coords: lng,lat pairs; labelTex is owned by C++ from here)
+EXPORT(engine_areas_clear) void engine_areas_clear() {
+  for (auto& a : areas) destroyArea(a);
+  areas.clear();
+  hoveredArea = -1;
+  dirty = true;
+}
+
+EXPORT(engine_add_area) int engine_add_area(const double* coords, int n, int labelTex, int lw, int lh) {
+  if (n < 3) return -1;
+  Area a;
+  a.labelTex = labelTex; a.lw = lw; a.lh = lh;
+  double minX = 1e9, minY = 1e9, maxX = -1e9, maxY = -1e9;
+  for (int i = 0; i < n; i++) {
+    Merc m = toMerc(coords[i * 2], coords[i * 2 + 1]);
+    a.ring.push_back(m);
+    minX = std::min(minX, m.x); maxX = std::max(maxX, m.x);
+    minY = std::min(minY, m.y); maxY = std::max(maxY, m.y);
+  }
+  a.origin = {minX, minY};
+  a.center = {(minX + maxX) / 2, (minY + maxY) / 2};
+  a.top = {(minX + maxX) / 2, minY}; // mercator y grows southward, so minY is the north edge
+  struct LP { double x, y; };
+  std::vector<LP> local;
+  for (auto& m : a.ring) local.push_back({(m.x - minX) * LOCAL, (m.y - minY) * LOCAL});
+  std::vector<float> pv;
+  std::vector<uint32_t> idx;
+  std::vector<std::vector<LP>> rings{local};
+  buildFill(rings, [](const LP& q) { return std::pair<double, double>(q.x, q.y); }, pv, idx);
+  a.fill = upload(pv, 2, &idx);
+  std::vector<float> lv;
+  buildLine(local, lv, true);
+  a.outline = upload(lv, 4, nullptr);
+  areas.push_back(std::move(a));
+  dirty = true;
+  return int(areas.size()) - 1;
+}
+
+// returns the profile zone at a screen point (device px), or -1
+EXPORT(engine_hit_area) int engine_hit_area(float x, float y) { return hitArea(x, y); }
+
+// mouse hover highlight (-1 = none)
+EXPORT(engine_set_area_hover) void engine_set_area_hover(int index) {
+  if (index != hoveredArea) { hoveredArea = index; dirty = true; }
 }
 
 // ---- input (coordinates in device pixels)

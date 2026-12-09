@@ -168,6 +168,13 @@ export const postActions = {
     setPicking(false);
   },
 
+  /** stop placing / picking / drawing (e.g. when the admin starts drawing a profile zone) */
+  stopMapTools() {
+    setDrawMode(null);
+    setPicking(false);
+    if (draft.placing) patchDraft({ placing: false });
+  },
+
   /** confirm the center-pin location */
   setPicked(at: LatLng) {
     setPicking(false);

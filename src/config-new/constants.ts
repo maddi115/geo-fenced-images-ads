@@ -82,3 +82,14 @@ export const PROFILE = {
   AVATAR_PX: 64,
   AVATAR_MAX_CHARS: 12000, // the picture travels inside every post, so it stays tiny
 } as const;
+
+// Profile zones: busy places (a stadium, a campus) where tapping shows who is there.
+// Only the admin can add them. Each zone is signed with the admin's key, and the app
+// ignores any zone not signed by a key in this list.
+// To become admin: open the site with ?admin at the end of the address, copy your key
+// from the panel, and paste it here (keep the quotes).
+export const PROFILE_ZONES = {
+  ADMIN_KEYS: [] as string[],
+  FILE: 'profile-zones.json', // in public/; the server will replace this file later
+  NAME_MAX: 32,
+} as const;

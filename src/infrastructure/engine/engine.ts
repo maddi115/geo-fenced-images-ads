@@ -46,6 +46,10 @@ type Exports = {
   engine_add_icon: (lng: number, lat: number, tex: number, tw: number, th: number, label: number, lw: number, lh: number, alpha: number) => number;
   engine_add_zone: (ptr: number, n: number, tex: number, thumb: number, thw: number, thh: number, label: number, lw: number, lh: number, alpha: number, draft: number) => number;
   engine_set_preview: (ptr: number, n: number, closed: number) => void;
+  engine_areas_clear: () => void;
+  engine_add_area: (ptr: number, n: number, label: number, lw: number, lh: number) => number;
+  engine_hit_area: (x: number, y: number) => number;
+  engine_set_area_hover: (index: number) => void;
   engine_set_pan: (on: number) => void;
   engine_pointer_down: (id: number, x: number, y: number) => void;
   engine_pointer_move: (id: number, x: number, y: number) => void;
@@ -88,6 +92,16 @@ export interface EngineEvents {
   /** while dragging the blue dot: where it is (css px on screen) */
   onMyLocationDrag?: (at: LatLng, screen: { x: number; y: number }) => void;
   onHoverZone?: (postId: string | null) => void;
+  /** a profile zone was tapped (css px on screen). Return true if it was handled. */
+  onAreaTap?: (zoneId: string, screen: { x: number; y: number }) => boolean;
+}
+
+/** a profile zone as the engine draws it */
+export interface EngineArea {
+  id: string;
+  coordinates: LatLng[];
+  label: string;  // e.g. "Coliseum"
+  detail: string; // e.g. "3 people"
 }
 
 export class MapEngine {
@@ -116,6 +130,7 @@ export class MapEngine {
   private dpr = 1;
   private scratch = 0;
   private updateVersion = 0;
+  private areaIds: string[] = [];
   // drawing tool state
   private drawKind: 'rect' | 'poly' | null = null;
   private drawPts: LatLng[] = [];
@@ -288,6 +303,26 @@ export class MapEngine {
     }
   }
 
+  /** Re-send all profile zones to C++ (purple areas with a name pill) */
+  setAreas(list: readonly EngineArea[]) {
+    // fresh label textures every time: C++ owns them and deletes them on the next update
+    const labels = list.map((a) => this.areaLabel(a.label, a.detail));
+    const ex = this.ex;
+    ex.engine_areas_clear();
+    this.areaIds = [];
+    list.forEach((a, i) => {
+      const n = a.coordinates.length;
+      const ptr = ex.engine_alloc(n * 16);
+      const f = new Float64Array(ex.memory.buffer, ptr, n * 2);
+      a.coordinates.forEach((c, k) => { f[k * 2] = c.lng; f[k * 2 + 1] = c.lat; });
+      const L = labels[i];
+      const index = ex.engine_add_area(ptr, n, L.tex, L.w, L.h);
+      ex.engine_free(ptr);
+      if (index >= 0) this.areaIds[index] = a.id;
+      else ex.engine_tex_delete(L.tex);
+    });
+  }
+
   /** Blue "you are here" dot (null hides it) */
   setMyLocation(at: LatLng | null, accuracyM = 0) {
     if (at) this.ex.engine_set_my_location(at.lng, at.lat, accuracyM);
@@ -405,9 +440,13 @@ export class MapEngine {
         const at = this.getMyLocation();
         if (at) this.events.onMyLocationDrag?.(at, this.lngLatToScreen(at));
       }
-      // "grab" cursor over your blue dot (it can be dragged to fix your location)
+      // "grab" cursor over your blue dot (it can be dragged to fix your location),
+      // "pointer" + highlight over a profile zone
       if (e.pointerType === 'mouse' && !this.drawKind && !this.placing) {
-        c.style.cursor = this.ex.engine_hit_my_location(p.x * this.dpr, p.y * this.dpr) ? 'grab' : '';
+        const onDot = this.ex.engine_hit_my_location(p.x * this.dpr, p.y * this.dpr) === 1;
+        const area = onDot ? -1 : this.ex.engine_hit_area(p.x * this.dpr, p.y * this.dpr);
+        this.ex.engine_set_area_hover(area);
+        c.style.cursor = onDot ? 'grab' : area >= 0 ? 'pointer' : '';
       }
       if (this.drawKind === 'rect' && this.rectStart) {
         this.setPreview(rect(this.rectStart, this.screenToLngLat(p.x, p.y)), true);
@@ -441,14 +480,24 @@ export class MapEngine {
         this.setPreview(this.drawPts, false);
         return;
       }
-      // tapping a post opens its card (phones have no hover); not while placing something
-      if (!this.placing && this.ex.engine_tap(p.x * this.dpr, p.y * this.dpr) >= 0) return;
+      // tapping a post opens its card (phones have no hover); not while placing something.
+      // Posts sit on top, so a post inside a profile zone opens the post, not the zone.
+      if (!this.placing) {
+        if (this.ex.engine_tap(p.x * this.dpr, p.y * this.dpr) >= 0) return;
+        const area = this.ex.engine_hit_area(p.x * this.dpr, p.y * this.dpr);
+        const id = area >= 0 ? this.areaIds[area] : undefined;
+        if (id && this.events.onAreaTap?.(id, p)) return;
+      }
       this.events.onClick?.(at);
     };
     c.addEventListener('pointerup', up);
     c.addEventListener('pointercancel', up);
     // touch screens fire pointerleave after every tap, which would close the card right away
-    c.addEventListener('pointerleave', (e) => { if (e.pointerType === 'mouse') this.ex.engine_pointer_leave(); });
+    c.addEventListener('pointerleave', (e) => {
+      if (e.pointerType !== 'mouse') return;
+      this.ex.engine_pointer_leave();
+      this.ex.engine_set_area_hover(-1);
+    });
     c.addEventListener('wheel', (e) => {
       e.preventDefault();
       const p = pos(e);
@@ -772,6 +821,45 @@ export class MapEngine {
     });
   }
 
+  // purple name pill in the middle of a profile zone: "● Coliseum  3 people"
+  private areaLabel(name: string, detail: string): Tex {
+    const dpr = this.dpr;
+    const nameFont = `600 ${13 * dpr}px ${FONT_FAMILY}`;
+    const detailFont = `500 ${12 * dpr}px ${FONT_FAMILY}`;
+    const meas = document.createElement('canvas').getContext('2d')!;
+    meas.font = nameFont;
+    const nameW = Math.min(200 * dpr, meas.measureText(name).width);
+    meas.font = detailFont;
+    const detailW = detail ? meas.measureText(detail).width : 0;
+    const padX = 10 * dpr, dot = 7 * dpr, gap = 7 * dpr, h = 28 * dpr;
+    const w = Math.ceil(padX + dot + gap + nameW + (detail ? gap + detailW : 0) + padX);
+    const { cv, ctx, m } = shadowCanvas(w, h, dpr);
+    ctx.save();
+    ctx.shadowColor = 'rgba(76, 29, 149, 0.35)';
+    ctx.shadowBlur = 5 * dpr;
+    ctx.shadowOffsetY = 1 * dpr;
+    ctx.fillStyle = '#7c3aed';
+    ctx.beginPath();
+    ctx.roundRect(m, m, w, h, h / 2);
+    ctx.fill();
+    ctx.restore();
+    const cy = m + h / 2;
+    ctx.fillStyle = '#ddd6fe';
+    ctx.beginPath();
+    ctx.arc(m + padX + dot / 2, cy, dot / 2, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.textBaseline = 'middle';
+    ctx.font = nameFont;
+    ctx.fillStyle = '#fff';
+    const nameX = m + padX + dot + gap;
+    ctx.fillText(name, nameX, cy, nameW);
+    if (detail) {
+      ctx.font = detailFont;
+      ctx.fillStyle = '#e9d5ff';
+      ctx.fillText(detail, nameX + nameW + gap, cy);
+    }
+    return this.uploadCanvas(cv);
+  }
 
   // ------------------------------------------------------------ imports for C++
   private str(ptr: number, len: number) {

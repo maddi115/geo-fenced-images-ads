@@ -9,6 +9,7 @@ Short rules for working on this project. Keep it up to date.
 | UI | **SolidJS 2** + TypeScript, built with Vite | `src/ui-new/` |
 | Map | Our own **C++ engine**, compiled to WebAssembly, drawn with WebGPU (WebGL2 fallback) | `engine/`, `public/engine.wasm` |
 | Bridge | TypeScript that feeds the engine: GPU calls, tile downloads, textures, input | `src/infrastructure/engine/` |
+| Profiles | Admin-only profile zones (purple on the map) + full-screen profiles view | `src/use-cases/profiles/`, `src/ui-new/components/profiles/` |
 | Server | *(coming)* freak-kit C server: posts, users, images, Google sign-in | `server/` |
 | Hosting | One $4 droplet + Caddy + Cloudflare free tier | see the stack file |
 
@@ -34,6 +35,20 @@ No Leaflet, no MapLibre, no Supabase, no Next.js. Old versions live in `archive/
 4. **Rebuild the engine** after changing `engine/src/*`: `./engine/build.sh`.
 5. **Check before handing over:** `npm run typecheck` and `npm run build` must both pass.
 6. **Needs Node.js 22.12 or newer** (Solid 2 and Vite 8 require it).
+7. **Effects act on values, not reads.** In `createEffect(compute, apply)`, read signals and
+   stores only in `compute`. Solid's dev checks warn in the browser console if you don't.
+
+## Profile zones (admin only)
+
+- Busy places (a stadium, a campus) the admin draws. Tapping one opens the profiles view
+  over the whole screen: everyone who has a post inside the zone.
+- Each zone is **signed with the admin's key**. The app ignores zones not signed by a key in
+  `PROFILE_ZONES.ADMIN_KEYS` (`src/config-new/constants.ts`), and any zone that was edited.
+- Become admin: open the site with `?admin` at the end of the address, press **Copy my key**,
+  paste it into `ADMIN_KEYS`, rebuild. (In `npm run dev`, `?admin` makes you admin for testing.)
+- Publish zones: draw and name them, press **Copy zones file**, paste into
+  `public/profile-zones.json`, deploy. The C server will replace this file later.
+- Who shows up: people with a post inside the zone. Live check-ins and messages need the server.
 
 ## Folders
 
@@ -43,9 +58,11 @@ src/
   config-new/           constants (sizes, zoom levels, prices, limits)
   domain/geo/           lat/lng types
   use-cases/posts/      post types, signing, drafts, the posts store
+  use-cases/profiles/   profile zones (signed by the admin), who is in a zone
   infrastructure/       engine bridge, identity (keys, profile), images (resize, JPEG XL),
                         location, payments (test mode), storage, background work
-  ui-new/               App, map screen, post composer, checkout
+  ui-new/               App, map screen, post composer, checkout, profiles view, admin panel
+public/profile-zones.json  published profile zones (admin-signed)
 engine/                 C++ map engine source + build script
 public/engine.wasm      compiled engine (committed)
 archive/                old versions, not used
@@ -55,7 +72,7 @@ archive/                old versions, not used
 
 1. Clean up: archive old files, remove unused packages. **Done**
 2. Upgrade to Solid 2. **Done**
-3. Add the C server (freak-kit): posts by map area, server checks, images, Google sign-in
-4. Profiles: tap a high-density zone, and the profiles UI opens over the map
+3. Profiles: admin-only zones; tap one and the profiles view covers the screen. **Done**
+4. C server (freak-kit): posts by map area, server checks, images, Google sign-in, zones and check-ins
 5. Payments: Stripe (test mode first)
 6. Ship: release file, Caddy, droplet, Cloudflare

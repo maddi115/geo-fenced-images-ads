@@ -40,7 +40,7 @@ Force the WebGL2 renderer to compare: `http://localhost:3000/?renderer=webgl`
 
 ## What is C++ (WebAssembly) and what is not
 
-### In C++ → `public/engine.wasm` (~170 KB, `engine/src/`)
+### In C++ → `public/engine.wasm` (~180 KB, `engine/src/`)
 
 | Area | What it does |
 |---|---|
@@ -53,6 +53,7 @@ Force the WebGL2 renderer to compare: `http://localhost:3000/?renderer=webgl`
 | **Cross streets** | Reads street names from tiles, finds the nearest intersection of two differently named streets, abbreviates like Google Maps (`South Figueroa Street` → `S Figueroa St`) |
 | **My location** | Blue dot + accuracy circle, **draggable within a limit** (150 m–3 km) because desktop locations are rough |
 | **Render decisions** | What to draw, where, in what order, every frame — and **skipping the frame entirely when nothing changed** |
+| **Profile zones** | Purple admin-only areas with a name pill at the top edge, tap + hover hit-tests (`engine_add_area`, `engine_hit_area`) |
 | **Background tile building** | The same `engine.wasm` runs inside Web Workers to decode + triangulate tiles off the main thread |
 
 ### Not C++ (and why)
@@ -78,6 +79,17 @@ Force the WebGL2 renderer to compare: `http://localhost:3000/?renderer=webgl`
                       └─► WebGPU backend (one render pass, 4x MSAA)
                           or WebGL2 backend (fallback)
 ```
+
+---
+
+## Profile zones
+
+Purple areas only the admin can add, around busy places. Tap one and a full-screen profiles
+view grows out of the spot you tapped: everyone who posted inside the zone, in an
+"Apple Watch" grid (the face nearest the middle is biggest). Tap a face to see their posts there.
+Esc, the Map button or the phone's back button close it.
+
+Admin setup and publishing: see `NOTES.md`.
 
 ---
 

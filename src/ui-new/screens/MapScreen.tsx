@@ -8,6 +8,13 @@ import { PostComposer } from '../components/panel/PostComposer';
 import { CheckoutModal } from '../components/panel/CheckoutModal';
 import { posts, draft, drawMode, picking, postActions } from '../../use-cases/posts/posts-store';
 import { PickLocation } from '../components/map/PickLocation';
+import { ProfilesOverlay } from '../components/profiles/ProfilesOverlay';
+import { AdminZones } from '../components/profiles/AdminZones';
+import {
+  zones, isAdmin, adminRequested, adminDraw, pendingZone, zoneActions,
+} from '../../use-cases/profiles/zones-store';
+import { peopleInZone } from '../../use-cases/profiles/people';
+import type { EngineArea } from '../../infrastructure/engine/engine';
 import { MAP_CONFIG } from '../../config-new/constants';
 import './interface.css';
 import '../components/map/posts.css';
@@ -45,6 +52,12 @@ export const MapScreen: Component = () => {
         setDragChip({ x: screen.x, y: screen.y, text: a === null ? 'Finding cross streets…' : a || 'No street names here' });
       },
       onHoverZone: (id) => postActions.setHoveredZone(id),
+      // tapping a profile zone opens the profiles view (not while placing, picking or drawing)
+      onAreaTap: (id, screen) => {
+        if (id === 'pending' || picking() || drawMode() || adminDraw() || draft.placing) return false;
+        zoneActions.open(id, screen);
+        return true;
+      },
     });
     (window as any).__engine = e; // handy for debugging in the browser console
 
@@ -94,6 +107,38 @@ export const MapScreen: Component = () => {
       if (mode) e.startDrawing(mode, (coords) => postActions.setZone(coords), () => postActions.stopDraw());
       else if (e.drawing) e.stopDrawing(false);
     },
+  );
+
+  // admin drawing a profile zone (after the post-drawing effect, so it wins when both change)
+  createEffect(
+    () => [eng(), adminDraw(), !!drawMode()] as const,
+    ([e, mode, postDrawing]) => {
+      if (!e) return;
+      if (mode) e.startDrawing(mode, (coords) => zoneActions.setPending(coords), () => zoneActions.stopDraw());
+      else if (e.drawing && !postDrawing) e.stopDrawing(false);
+    },
+  );
+
+  // starting a post tool stops the admin's zone drawing
+  createEffect(
+    () => !!adminDraw() && (!!drawMode() || picking() || draft.placing),
+    (clash) => { if (clash) zoneActions.stopDraw(); },
+  );
+
+  // profile zones -> purple areas in the C++ engine, with how many people are in each
+  createEffect(
+    () => {
+      const e = eng();
+      if (!e) return null;
+      const list: EngineArea[] = zones.map((z) => {
+        const n = peopleInZone(z, posts).length;
+        return { id: z.id, label: z.name, detail: n ? `${n} ${n === 1 ? 'person' : 'people'}` : '', coordinates: snapshot(z.coordinates) };
+      });
+      const p = pendingZone();
+      if (p) list.push({ id: 'pending', label: 'New zone', detail: 'not saved', coordinates: [...p] });
+      return { e, list };
+    },
+    (v) => { if (v) v.e.setAreas(v.list); },
   );
 
   createEffect(
@@ -153,6 +198,9 @@ export const MapScreen: Component = () => {
 
       <div class={['interface-layer', { 'is-picking': picking() }]}>
         <PostComposer />
+        <Show when={isAdmin() || adminRequested}>
+          <AdminZones />
+        </Show>
         <div class="locate-wrap">
           <Show when={locStatusText(locStatus()) || locHint()}>
             <div class="locate-toast">{locStatusText(locStatus()) || locHint()}</div>
@@ -197,6 +245,7 @@ export const MapScreen: Component = () => {
       </div>
 
       <CheckoutModal />
+      <ProfilesOverlay />
     </div>
   );
 };
