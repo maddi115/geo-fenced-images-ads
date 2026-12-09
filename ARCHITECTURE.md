@@ -1,0 +1,98 @@
+# ARCHITECTURE.md: where everything is
+
+Rules are in **AGENTS.md**. This file is the map.
+
+## The folders
+
+```
+geo-fenced-images-ads/
+├── README.md              what it is, how to run it, admin + Google setup
+├── AGENTS.md              rules (read first)
+├── ARCHITECTURE.md        this file
+├── CLAUDE.md              points AI tools to AGENTS.md
+├── engine/                C++ map engine
+│   ├── src/engine.cpp       camera, tiles, posts, profile zones, hover, cross streets, location
+│   ├── src/mvt.hpp          vector tile decoder
+│   ├── src/gfx.hpp          draw commands C++ sends to the GPU code
+│   ├── third_party/         earcut (polygon triangles)
+│   └── build.sh             builds public/engine.wasm
+├── public/
+│   ├── engine.wasm          compiled engine (committed)
+│   └── profile-zones.json   published profile zones (signed by the admin)
+├── archive/               old versions, not used
+└── src/
+    ├── main.tsx           starts the app
+    ├── app/
+    │   ├── App.tsx          top-level screen
+    │   ├── config.ts        ALL settings: sizes, prices, limits, admin keys, Google ID
+    │   └── base.css         shared buttons and links
+    ├── map/               the map screen
+    │   ├── MapScreen.tsx    puts everything together, keeps the engine in sync
+    │   ├── PickLocation.tsx "set the pin" mode
+    │   ├── my-location.ts   GPS (blue dot)
+    │   ├── geo-types.ts     LatLng type
+    │   ├── map.css
+    │   └── engine/          bridge to the C++ engine
+    │       ├── engine.ts      loads engine.wasm, input, textures, tiles, profile zones
+    │       ├── tile-worker.ts builds tiles in the background (same C++ code)
+    │       ├── stats-reporter.ts  dev-only stats in the terminal
+    │       └── gpu/           webgpu.ts, webgl2.ts, backend.ts: run C++'s draw commands
+    ├── posts/             red pixels, icons, zone images
+    │   ├── post-types.ts    what a post looks like
+    │   ├── post-signing.ts  signing, anti-spam puzzle, checks, rate limit
+    │   ├── posts-store.ts   posts + the draft, all post actions
+    │   ├── local-posts.ts   saving in this browser
+    │   ├── PostComposer.tsx the post panel (+ your name and photo row)
+    │   └── posts.css
+    ├── profiles/          profile zones and the profiles view
+    │   ├── people.ts        who is in a zone (joined profiles + posters)
+    │   ├── zones/           zone-types.ts, zones-store.ts, AdminZones.tsx, admin-zones.css
+    │   ├── members/         member-types.ts, members-store.ts (joined profiles)
+    │   └── view/            ProfilesOverlay, AppleWatchGrid, Pager, ProfileSheet,
+    │                        SignUp, ProfileForm, look.ts, profiles.css
+    ├── identity/          you: keys.ts (signing key), profile.ts (name, photo, bio), google.ts
+    ├── payments/          checkout.ts + CheckoutModal.tsx + checkout.css (test mode)
+    ├── shared/            images/ (JPEG XL, resize), work/ (anti-spam puzzle worker), dev-log.ts
+    └── dev/               demo-profiles.ts (only in npm run dev)
+```
+
+## Who uses whom
+
+```
+main.tsx → app/App → map/MapScreen
+                       ├── map/engine (C++ bridge)   ← draws posts + profile zones
+                       ├── posts/PostComposer        ← posts-store
+                       ├── payments/CheckoutModal    ← checkout
+                       ├── profiles/zones/AdminZones ← zones-store, members-store
+                       └── profiles/view/ProfilesOverlay ← zones-store, members-store, people, posts-store
+everything → identity/ (keys, profile) and shared/ (images, work, dev log)
+```
+
+## How data flows
+
+- **A post:** PostComposer → `posts-store.submit()` signs it and solves the anti-spam puzzle →
+  (paid: test checkout) → `receivePosts()` checks it like any incoming post → saved
+  (`local-posts.ts`) → MapScreen sends posts to the C++ engine, which draws them.
+- **A profile zone:** admin draws it (AdminZones → engine drawing tool) → `zones-store`
+  signs it with the admin key → saved in this browser → "Copy zones file" →
+  `public/profile-zones.json` → every visitor loads it and checks the admin signature.
+- **Joining a zone:** ProfileSheet → SignUp/ProfileForm → `members-store.join()` signs your
+  profile → `people.ts` puts you first in that zone → the grid and sheet show you.
+- **Tapping a zone:** C++ hit-test → `engine.ts` → `zones-store.open()` → ProfilesOverlay
+  grows from the tap point.
+
+## Where state lives
+
+| State | File | Saved in |
+| --- | --- | --- |
+| Posts + draft | `posts/posts-store.ts` | localStorage |
+| Profile zones | `profiles/zones/zones-store.ts` | `public/profile-zones.json` (+ admin's working copy) |
+| Joined profiles | `profiles/members/members-store.ts` | localStorage |
+| Your key, name, photo, bio | `identity/keys.ts`, `identity/profile.ts` | localStorage |
+| Settings | `app/config.ts` | the code |
+
+## Coming later
+
+- `server/`: the C backend (freak-kit). It will feed `receivePosts()`, `receiveMembers()`
+  and the zones, so everyone sees the same thing.
+- `src/net/`: the browser side of the connection, generated from the server's protocol file.

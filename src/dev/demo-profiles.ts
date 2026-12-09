@@ -4,12 +4,12 @@
 
 import { createAvatar } from '@dicebear/core';
 import { avataaars } from '@dicebear/collection';
-import { PROFILE, PROFILE_ZONES } from '../config-new/constants';
-import { toBase64Url, signText } from '../infrastructure/identity/keys';
-import { setAvatarFile } from '../infrastructure/identity/profile';
-import { fetchPicture } from '../infrastructure/identity/google';
-import { memberSignedText } from '../use-cases/profiles/member-schemas';
-import { memberActions } from '../use-cases/profiles/members-store';
+import { PROFILE, PROFILE_ZONES } from '../app/config';
+import { toBase64Url, signText } from '../identity/keys';
+import { setAvatarFile } from '../identity/profile';
+import { fetchPicture } from '../identity/google';
+import { memberSignedText } from '../profiles/members/member-types';
+import { memberActions } from '../profiles/members/members-store';
 
 /** your photo for the demo (downloaded by your browser) */
 export const MY_DEMO_PHOTO = 'https://i.imgur.com/2D8gFpZ.png';

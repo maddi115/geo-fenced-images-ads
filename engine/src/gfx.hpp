@@ -1,5 +1,5 @@
 // Drawing commands the C++ engine sends to the GPU backend.
-// The backend (src/infrastructure/engine/backends/) is WebGPU when the browser has it,
+// The backend (src/map/engine/gpu/) is WebGPU when the browser has it,
 // otherwise WebGL2. C++ decides WHAT to draw and WHERE; the backend only executes.
 #pragma once
 #include <cstdint>

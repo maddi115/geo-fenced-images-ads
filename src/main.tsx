@@ -1,5 +1,6 @@
 import { render } from '@solidjs/web';
-import { App } from './ui-new/App';
+import './app/base.css'; // shared buttons first, so feature styles can build on them
+import { App } from './app/App';
 
 // Inter (self-hosted, no Google Fonts request)
 import '@fontsource/inter/400.css';

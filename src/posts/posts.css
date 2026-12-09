@@ -1,0 +1,325 @@
+/* The post panel (right side on desktop, bottom sheet on phones): kinds, comment, photo,
+   location row, your username + picture. */
+
+/* ---------- side panel ---------- */
+.composer {
+  width: 300px;
+  max-width: calc(100vw - 40px);
+  max-height: calc(100vh - 40px);
+  overflow-y: auto;
+  background: #fff;
+  border: 1px solid #e5e7eb;
+  border-radius: 12px;
+  padding: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.12);
+  color: #111827;
+  font: 14px/1.4 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+}
+
+.composer-title {
+  font-weight: 700;
+  font-size: 16px;
+}
+
+.kind-tabs {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+}
+
+.kind-tab {
+  border: 1px solid #e5e7eb;
+  background: #f9fafb;
+  border-radius: 8px;
+  padding: 8px 4px;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+}
+
+.kind-tab.active {
+  border-color: #111827;
+  background: #111827;
+  color: #fff;
+}
+
+.kind-title {
+  font-weight: 700;
+  font-size: 12px;
+}
+
+.kind-sub {
+  font-size: 11px;
+  opacity: 0.75;
+}
+
+.composer-input {
+  width: 100%;
+  min-height: 60px;
+  border: 1px solid #e5e7eb;
+  border-radius: 8px;
+  padding: 8px 10px;
+  font: inherit;
+  resize: vertical;
+}
+
+.composer .char-counter {
+  align-self: flex-end;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11px;
+  font-weight: 500;
+  transition: color 0.2s;
+}
+
+.composer .char-counter::before {
+  content: '';
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  transition: background 0.2s;
+}
+
+.composer .char-counter.safe { color: #6b7280; }
+
+.composer .char-counter.warning { color: #d97706; }
+
+.composer .char-counter.danger { color: #dc2626; }
+
+.composer .char-counter.safe::before { background: hsl(142.1 76.2% 36.3%); }
+
+.composer .char-counter.warning::before { background: hsl(38 92% 50%); }
+
+.composer .char-counter.danger::before { background: hsl(0 72.2% 50.6%); }
+
+.hint {
+  font-size: 12px;
+  color: #6b7280;
+}
+
+.composer-message {
+  font-size: 13px;
+  font-weight: 600;
+  color: #2563eb;
+}
+
+.composer-footer {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 12px;
+  color: #6b7280;
+  border-top: 1px solid #f3f4f6;
+  padding-top: 8px;
+}
+
+.footer-actions {
+  display: flex;
+  gap: 10px;
+}
+
+.draw-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+}
+
+.image-size {
+  font-size: 11px;
+  color: #6b7280;
+}
+
+/* ---------- panel v2 ---------- */
+.composer-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  background: none;
+  border: 0;
+  padding: 0;
+  cursor: pointer;
+  font: inherit;
+  color: inherit;
+  width: 100%;
+}
+
+.chevron { color: #6b7280; font-size: 14px; }
+
+.composer.collapsed { gap: 0; }
+
+.comment-box { position: relative; }
+
+.comment-box .composer-input {
+  min-height: 72px;
+  padding: 10px 12px 22px;
+  font-size: 15px;
+  border-radius: 10px;
+  border-color: #dadce0;
+}
+
+.comment-box .composer-input:focus { outline: 2px solid #1a73e8; outline-offset: -1px; border-color: transparent; }
+
+.comment-box .char-counter { position: absolute; right: 10px; bottom: 6px; }
+
+.photo-drop {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  border: 1.5px dashed #dadce0;
+  border-radius: 10px;
+  padding: 10px;
+  cursor: pointer;
+  min-height: 64px;
+  transition: border-color 0.15s, background 0.15s;
+}
+
+.photo-drop:hover { border-color: #1a73e8; background: #f8fbff; }
+
+.photo-drop.has-photo { border-style: solid; }
+
+.photo-drop input { display: none; }
+
+.photo-empty { display: flex; flex-direction: column; align-items: center; width: 100%; gap: 2px; color: #3c4043; font-weight: 600; }
+
+.photo-plus { font-size: 20px; line-height: 1; color: #1a73e8; }
+
+.photo-hint { font-size: 11px; font-weight: 400; color: #80868b; }
+
+.photo-preview { width: 56px; height: 56px; object-fit: cover; border-radius: 8px; background: #f1f3f4; }
+
+.photo-meta { display: flex; flex-direction: column; gap: 2px; }
+
+.photo-change { color: #1a73e8; font-weight: 600; }
+
+.location-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  background: #f8f9fa;
+  border-radius: 10px;
+  padding: 8px 10px;
+}
+
+.location-row .pin { flex: none; }
+
+.location-text { flex: 1; min-width: 0; font-weight: 500; color: #202124; font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+.location-text .muted { color: #80868b; font-weight: 400; }
+
+.location-row .draw-row { display: flex; gap: 6px; }
+
+.chip {
+  border: 1px solid #dadce0;
+  background: #fff;
+  border-radius: 999px;
+  padding: 6px 12px;
+  font: 600 13px/1 'Inter', sans-serif;
+  color: #1a73e8;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.chip:disabled { opacity: 0.7; cursor: default; }
+
+.chip.active-tool { background: #1a73e8; color: #fff; border-color: #1a73e8; }
+
+.kind-tab.active { background: #1a73e8; border-color: #1a73e8; }
+
+/* ---------- phones: panel becomes a bottom sheet ---------- */
+@media (max-width: 640px) {
+  .composer {
+    position: relative;
+    box-sizing: border-box;
+    width: 100%;
+    max-width: none;
+    max-height: 58vh;
+    border-radius: 16px 16px 0 0;
+    padding: 14px 14px calc(12px + env(safe-area-inset-bottom));
+    gap: 8px;
+    box-shadow: 0 -2px 12px rgba(0, 0, 0, 0.12);
+  }
+  .composer.collapsed {
+    padding-top: 16px;
+    padding-bottom: calc(10px + env(safe-area-inset-bottom));
+  }
+  .composer-title { font-size: 15px; }
+  /* tighter controls on small screens */
+  .kind-tab { padding: 6px 2px; }
+  .kind-sub { font-size: 10px; }
+  .comment-box .composer-input { min-height: 52px; font-size: 16px; }
+  /* 16px stops iOS zooming in */
+  .photo-drop { min-height: 52px; padding: 8px; }
+  .photo-preview { width: 44px; height: 44px; }
+  .composer-footer { display: none; }
+}
+
+/* ---------- one-line location row ---------- */
+.location-row.as-button {
+  width: 100%;
+  border: 0;
+  cursor: pointer;
+  text-align: left;
+  font: inherit;
+}
+
+.location-row.as-button:hover { background: #f1f3f4; }
+
+.location-action {
+  flex: none;
+  color: #1a73e8;
+  font-weight: 600;
+  font-size: 13px;
+}
+
+/* ---------- your username + profile picture ---------- */
+.profile-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 2px 0 10px;
+  margin-bottom: 10px;
+  border-bottom: 1px solid #f1f3f4;
+}
+
+.avatar-btn {
+  position: relative;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  overflow: hidden;
+  flex: none;
+  cursor: pointer;
+  background: #1a73e8;
+  display: grid;
+  place-items: center;
+  box-shadow: 0 0 0 2px #fff, 0 0 0 3px #dadce0;
+}
+
+.avatar-btn img { width: 100%; height: 100%; object-fit: cover; }
+
+.avatar-btn input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
+
+.avatar-letter { color: #fff; font-weight: 700; font-size: 14px; }
+
+.profile-name { font-weight: 600; font-size: 14px; color: #202124; }
+
+.name-input {
+  width: 84px;
+  font: inherit;
+  font-size: 14px;
+  padding: 5px 8px;
+  border: 1px solid #1a73e8;
+  border-radius: 8px;
+  outline: none;
+  box-sizing: border-box;
+}
+
+.profile-error { flex-basis: 100%; color: #d93025; font-size: 12px; }

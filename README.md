@@ -15,7 +15,8 @@ The map engine is written from scratch in **C++ compiled to WebAssembly**, drawi
 
 ## Quick start
 
-Needs Node.js 22.12 or newer (`node -v` to check). Read `NOTES.md` before changing code.
+Needs Node.js 22.12 or newer (`node -v` to check). Before changing code, read `AGENTS.md`
+(rules) and `ARCHITECTURE.md` (where everything is).
 
 ```bash
 npm install
@@ -60,14 +61,14 @@ Force the WebGL2 renderer to compare: `http://localhost:3000/?renderer=webgl`
 
 | Part | Where | Why it isn't C++ |
 |---|---|---|
-| GPU calls | `src/infrastructure/engine/backends/webgpu.ts`, `webgl2.ts` | Browsers only expose the GPU (WebGPU/WebGL) to JavaScript. These files only **execute** C++'s draw commands. |
+| GPU calls | `src/map/engine/gpu/webgpu.ts`, `webgl2.ts` | Browsers only expose the GPU (WebGPU/WebGL) to JavaScript. These files only **execute** C++'s draw commands. |
 | Downloading tiles | `engine.ts`, `tile-worker.ts` | Network access (`fetch`) is JavaScript-only. Workers download, then hand bytes to C++. |
-| Images & text → pixels | `engine.ts`, `src/infrastructure/images/` | Uses the browser's image decoder, fonts (Inter) and canvas to make textures; C++ gets raw RGBA. |
-| JPEG XL | `src/infrastructure/images/jxl.ts` | Uploads are compressed to `.jxl` with libjxl (WebAssembly, but not our C++). Decoding uses the browser's JXL support when present, otherwise libjxl WASM. |
-| GPS | `src/infrastructure/geo/my-location.ts` | `navigator.geolocation` is JavaScript-only. C++ draws the dot. |
-| Panel / buttons / location picker | `src/ui-new/` (SolidJS 2) | Forms, inputs and buttons are HTML. |
-| Saving posts | `src/infrastructure/storage/local-posts.ts` | `localStorage` (this browser only — no server yet). |
-| Payments | `src/infrastructure/payments/checkout.ts` | **TEST MODE** screen, no real charge. Stripe goes here. |
+| Images & text → pixels | `engine.ts`, `src/shared/images/` | Uses the browser's image decoder, fonts (Inter) and canvas to make textures; C++ gets raw RGBA. |
+| JPEG XL | `src/shared/images/jxl.ts` | Uploads are compressed to `.jxl` with libjxl (WebAssembly, but not our C++). Decoding uses the browser's JXL support when present, otherwise libjxl WASM. |
+| GPS | `src/map/my-location.ts` | `navigator.geolocation` is JavaScript-only. C++ draws the dot. |
+| Panel / buttons / location picker | `src/posts/`, `src/map/` (SolidJS 2) | Forms, inputs and buttons are HTML. |
+| Saving posts | `src/posts/local-posts.ts` | `localStorage` (this browser only — no server yet). |
+| Payments | `src/payments/checkout.ts` | **TEST MODE** screen, no real charge. Stripe goes here. |
 | Stats | `stats-reporter.ts`, `vite.config.js` | Dev-only: prints `[map stats]` lines in the `npm run dev` terminal. |
 
 ### How the pieces talk
@@ -90,7 +91,36 @@ the Apple Watch grid on top (13 per page, the face in the middle is the selected
 the profile sheet below. First visit shows the Welcome screen, then sign up (Google or a
 name + photo), add a bio and join. Esc, the Map button or the phone's back button close it.
 
-Admin setup and publishing: see `NOTES.md`.
+### Become the admin
+
+1. Open the site with `?admin` at the end of the address, e.g. `http://localhost:3000/?admin`.
+2. In the **Profile zones** card, press **Copy my key**.
+3. Paste it into `ADMIN_KEYS` in `src/app/config.ts` (keep the quotes) and rebuild.
+
+In `npm run dev`, `?admin` makes you admin for testing without this.
+
+### Publish zones
+
+Draw and name zones, press **Copy zones file**, paste it into `public/profile-zones.json`,
+and deploy. Zones not signed by an admin key, or edited after signing, are ignored.
+Until the server exists, a joined profile is only visible on the device that joined.
+
+### Demo profiles (only in `npm run dev`)
+
+Admin panel → **Fill zones with demo profiles** adds 25 sample profiles (cartoon faces made
+in the browser) to every zone, sets your photo from `MY_DEMO_PHOTO` in
+`src/dev/demo-profiles.ts`, and joins you: 2 full pages. **Remove demo** clears them.
+
+### Sign up with Google (optional, free)
+
+1. Go to console.cloud.google.com and make a project (any name).
+2. APIs & Services → OAuth consent screen: External, app name, your email. Save.
+3. APIs & Services → Credentials → Create credentials → OAuth client ID → Web application.
+4. Authorized JavaScript origins: `http://localhost:3000` (and your real domain later).
+5. Copy the Client ID into `GOOGLE_CLIENT_ID` in `src/app/config.ts`.
+
+Empty `GOOGLE_CLIENT_ID` = the Google button is hidden. Google only fills in the name and
+photo; nothing from Google is saved. The server will check Google sign-ins properly later.
 
 ---
 
@@ -133,22 +163,23 @@ To get your own numbers: run `npm run dev`, zoom around, and copy the `[map stat
 
 ## Project layout
 
+One folder per feature. The full map, who uses whom and how data flows are in
+**ARCHITECTURE.md**.
+
 ```
-engine/
-  src/engine.cpp      C++ engine (camera, tiles, posts, hover, cross streets, location)
-  src/mvt.hpp         vector tile (protobuf) decoder
-  src/gfx.hpp         draw commands C++ sends to the GPU backend
-  third_party/        earcut (polygon triangulation)
-  build.sh            builds public/engine.wasm with wasi-sdk
-public/engine.wasm    compiled engine (committed, so npm run dev works without building)
-src/infrastructure/engine/
-  engine.ts           bridge: GPU backend, workers, textures, input
-  tile-worker.ts      background tile building
-  backends/           webgpu.ts, webgl2.ts
-src/ui-new/           panel, location picker, map screen (SolidJS 2)
-src/use-cases/posts/  post types, saving, drafts
-archive/              old Leaflet/MapLibre and vanilla JS versions (not used, kept for reference)
+engine/      C++ map engine (+ build.sh)     public/   engine.wasm, profile-zones.json
+src/app/     App, config.ts (all settings)   src/map/  map screen + C++ bridge
+src/posts/   posts + post panel              src/profiles/  zones, joined profiles, profiles view
+src/identity/  your key, name, photo         src/payments/  test checkout
+src/shared/  images, anti-spam puzzle         src/dev/  demo profiles (dev only)
+archive/     old versions (not used)
 ```
+
+## Plan
+
+1. Clean up · 2. Solid 2 · 3. Profiles: **done**
+4. C server (freak-kit): share posts, zones and joined profiles; images; Google sign-in check
+5. Payments (Stripe) · 6. Ship ($4 droplet, Caddy, Cloudflare)
 
 Map data: © [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors,
 [OpenMapTiles](https://www.openmaptiles.org/), tiles by [OpenFreeMap](https://openfreemap.org).
