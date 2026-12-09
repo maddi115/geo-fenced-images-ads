@@ -9,6 +9,7 @@ import { formatPrice } from '../payments/checkout';
 import { COMMENT, LIFETIME_LABEL, PROFILE } from '../app/config';
 import { username, avatar, setName, setAvatarFile, removeAvatar, shortName, avatarColor } from '../identity/profile';
 import { getMyKeys } from '../identity/keys';
+import { isPaid, paidActions } from '../paid-user/paid-store';
 import './posts.css';
 
 const KINDS: { kind: PostKind; title: string; sub: string }[] = [
@@ -140,6 +141,13 @@ export const PostComposer: Component = () => {
           </For>
         </div>
 
+        <Show when={price() > 0 && !isPaid()}>
+          <div class="paid-note">
+            Custom icons and zone images need a <button class="link-btn" onClick={() => paidActions.openLogin()}>paid login</button>
+            {' '}(separate from your free name).
+          </div>
+        </Show>
+
         {/* comment */}
         <div class="field">
           <div class="comment-box">
@@ -234,7 +242,7 @@ export const PostComposer: Component = () => {
           title={missingForDraft(draft) ?? ''}
           onClick={() => postActions.submit()}
         >
-          {busy() ? 'Posting…' : price() > 0 ? `Pay ${formatPrice(price())} & post` : 'Post for free'}
+          {busy() ? 'Posting…' : price() > 0 ? (isPaid() ? `Pay ${formatPrice(price())} & post` : 'Paid login to post') : 'Post for free'}
         </button>
 
         <Show when={message() || missingForDraft(draft)}>

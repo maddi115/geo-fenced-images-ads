@@ -1,6 +1,8 @@
 // The Apple Watch grid from proximity-profiles-solid, rebuilt for Solid 2 as a list you scroll:
 //   * rows of 1 · 3 · 2 · 3 · 2 · 2 (13 per page); you (or the newest person) top center
 //   * scroll down with the mouse wheel, trackpad or a finger; it glides and stops at the ends
+//   * drag a little left / right (up to 70 px) to look at the side faces; it stays there
+//   * paid users get a gold ring
 //   * faces grow near the top focus spot (original shrink rule, gentler); that face is selected
 //   * tap a face to select it and scroll it up to the focus spot
 //   * original circle size, spacing and pastel colors (look.ts); draws only while moving
@@ -8,6 +10,7 @@
 import { Component, createEffect, onSettled } from 'solid-js';
 import type { ZonePerson } from '../people';
 import { pastelFor } from './look';
+import { PAID } from '../../app/config';
 
 const RADIUS = 55;
 const PADDING = 8;
@@ -16,6 +19,9 @@ const MIN_SCALE = 0.45;
 const GLIDE_DECAY_MS = 260;
 const SCROLL_TO_MS = 360;
 const PAGE_MS = 280;
+// how far you can drag sideways: a bit more than half a face, just enough for a side face
+// to reach the middle (faces sit 118 px apart), not more
+const SIDE_LIMIT = 70;
 
 type Pt = { x: number; y: number };
 
@@ -49,6 +55,7 @@ export const AppleWatchGrid: Component<{
   let focus: Pt = { x: 0, y: 0 };     // where the selected face sits (top center)
   let circles: { x: number; y: number; color: string; person: ZonePerson }[] = [];
   let scroll = 0, maxScroll = 0;      // how far down the list you are
+  let pan = 0;                         // sideways drag, -SIDE_LIMIT..SIDE_LIMIT
   let slide = 0, fade = 1;            // page change animation
   let pinned: string | null = null;   // a tapped face stays selected until you scroll
   let lastSelected: string | null = null;
@@ -59,11 +66,12 @@ export const AppleWatchGrid: Component<{
   const images = new Map<string, HTMLImageElement>();
 
   // ---------------------------------------------------------------- geometry
-  const screenOf = (c: Pt) => ({ x: focus.x + c.x + slide, y: focus.y + c.y - scroll });
+  const screenOf = (c: Pt) => ({ x: focus.x + c.x + pan + slide, y: focus.y + c.y - scroll });
   const scaleOf = (c: Pt) => {
     const s = screenOf(c);
     return Math.max(MIN_SCALE, 1 - Math.hypot(s.x - slide - focus.x, s.y - focus.y) / SCALE_FACTOR);
   };
+  const clampPan = (v: number) => Math.max(-SIDE_LIMIT, Math.min(SIDE_LIMIT, v));
   const onScreen = (c: Pt) => {
     const s = screenOf(c), r = RADIUS * scaleOf(c);
     return s.y + r > 0 && s.y - r < cssH;
@@ -125,11 +133,19 @@ export const AppleWatchGrid: Component<{
         ctx.textBaseline = 'middle';
         ctx.fillText(c.person.name.charAt(0).toUpperCase(), 0, 3);
       }
+      if (c.person.paid) {
+        // paid user: gold ring
+        ctx.strokeStyle = PAID.GOLD;
+        ctx.lineWidth = 5;
+        ctx.beginPath();
+        ctx.arc(0, 0, RADIUS - 1, 0, Math.PI * 2);
+        ctx.stroke();
+      }
       if (sel === c) {
         ctx.strokeStyle = 'rgba(255, 255, 255, 0.85)';
         ctx.lineWidth = 4;
         ctx.beginPath();
-        ctx.arc(0, 0, RADIUS + 3, 0, Math.PI * 2);
+        ctx.arc(0, 0, RADIUS + 4, 0, Math.PI * 2);
         ctx.stroke();
       }
       if (c.person.key === me) {
@@ -175,9 +191,9 @@ export const AppleWatchGrid: Component<{
     };
     anim = requestAnimationFrame(frame);
   }
-  const scrollTo = (target: number, ms = SCROLL_TO_MS) => {
-    const from = scroll, to = clamp(target);
-    animate(ms, (t) => { scroll = from + (to - from) * t; });
+  const scrollTo = (target: number, ms = SCROLL_TO_MS, panTarget = pan) => {
+    const from = scroll, to = clamp(target), p0 = pan, p1 = clampPan(panTarget);
+    animate(ms, (t) => { scroll = from + (to - from) * t; pan = p0 + (p1 - p0) * t; });
   };
   /** keep moving after a flick, slowing down, stopping at the ends */
   function glide(velocity: number) {
@@ -211,7 +227,7 @@ export const AppleWatchGrid: Component<{
     circles = people.map((person, i) => ({ ...pos[i], color: pastelFor(person.key), person }));
     maxScroll = circles.length ? circles[circles.length - 1].y : 0;
     scroll = keepScroll ? clamp(scroll) : 0;
-    if (!keepScroll) pinned = null;
+    if (!keepScroll) { pinned = null; pan = 0; }
   }
 
   // a new page (or new people on this page): lay out again, slide in on page change.
@@ -240,20 +256,23 @@ export const AppleWatchGrid: Component<{
   );
 
   // ---------------------------------------------------------------- input
-  let drag: { id: number; y: number; start: number; moved: boolean; samples: { t: number; y: number }[] } | null = null;
+  let drag: {
+    id: number; x: number; y: number; start: number; startPan: number; moved: boolean; samples: { t: number; y: number }[];
+  } | null = null;
   const onDown = (e: PointerEvent) => {
     if (drag) return;
     cancelAnimationFrame(anim);
     slide = 0; fade = 1;
     canvas.setPointerCapture(e.pointerId);
-    drag = { id: e.pointerId, y: e.clientY, start: scroll, moved: false, samples: [{ t: performance.now(), y: e.clientY }] };
+    drag = { id: e.pointerId, x: e.clientX, y: e.clientY, start: scroll, startPan: pan, moved: false, samples: [{ t: performance.now(), y: e.clientY }] };
   };
   const onMove = (e: PointerEvent) => {
     if (!drag || e.pointerId !== drag.id) return;
-    const dy = e.clientY - drag.y;
-    if (!drag.moved && Math.abs(dy) > 6) { drag.moved = true; pinned = null; }
+    const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
+    if (!drag.moved && Math.abs(dx) + Math.abs(dy) > 6) { drag.moved = true; pinned = null; }
     if (!drag.moved) return;
     scroll = clamp(drag.start - dy);
+    pan = clampPan(drag.startPan + dx); // a little sideways, it stays where you leave it
     const now = performance.now();
     drag.samples.push({ t: now, y: e.clientY });
     while (drag.samples.length > 2 && now - drag.samples[0].t > 100) drag.samples.shift();
@@ -274,7 +293,7 @@ export const AppleWatchGrid: Component<{
       if (hit) {
         pinned = hit.person.key;
         draw();
-        scrollTo(hit.y);
+        scrollTo(hit.y, SCROLL_TO_MS, -hit.x); // bring it up, and toward the middle as far as allowed
       }
       return;
     }
@@ -285,10 +304,11 @@ export const AppleWatchGrid: Component<{
   const onWheel = (e: WheelEvent) => {
     e.preventDefault();
     pinned = null;
-    const dy = e.deltaMode === 1 ? e.deltaY * 32 : e.deltaY;
+    const k = e.deltaMode === 1 ? 32 : 1;
     cancelAnimationFrame(anim);
     slide = 0; fade = 1;
-    scroll = clamp(scroll + dy);
+    scroll = clamp(scroll + e.deltaY * k);
+    pan = clampPan(pan - e.deltaX * k); // trackpads scroll sideways too
     draw();
   };
 

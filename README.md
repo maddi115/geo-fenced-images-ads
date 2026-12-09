@@ -87,15 +87,16 @@ Force the WebGL2 renderer to compare: `http://localhost:3000/?renderer=webgl`
 
 Purple areas only the admin can add, around busy places. Tap one and a black full-screen
 profiles view grows out of the spot you tapped (the look of proximity-profiles-solid):
-- a top bar with "Live at …", the dynamic island and the page label
-  ("Page 1 of 2 · 13 per page · 1–13 of 26 people")
-- the Apple Watch grid: you top center, scroll down for everyone else, the face near the top
-  is the selected one; ‹ Prev · 1 2 · Next › under it
-- a compact 400 × 200 profile sheet: Pulse, Reveal and Follow (greyed out until payments +
-  the server), Join / Leave / Edit. It grows for the Welcome screen, sign-up and editing.
+- a top bar: ‹ Map and the paid login
+- the Apple Watch grid: you top center, scroll down for everyone else, drag a little left and
+  right to see the side faces; the face near the top is the selected one; page numbers under it
+- the page label right above the box ("Page 1 of 2 · 13 per page · 1–13 of 26 people")
+- the 400 × 260 box: red "Live at USC ZONE" bar, the notification, the selected profile,
+  Pulse / Reveal / Follow (greyed out until payments + the server), Join / Leave / Edit.
+  It grows for the Welcome screen, sign-up and editing.
+- paid users stand out with a gold ring and a ★ PAID badge
 
-First visit shows the Welcome screen, then sign up (Google or a name + photo), add a bio and
-join. Esc, the Map button or the phone's back button close it.
+First visit shows the Welcome screen, then a free sign-up (name + photo), a bio and join. Esc, the Map button or the phone's back button close it.
 
 ### Become the admin
 
@@ -117,7 +118,17 @@ Admin panel → **Fill zones with demo profiles** adds 25 sample profiles (carto
 in the browser) to every zone, sets your photo from `MY_DEMO_PHOTO` in
 `src/dev/demo-profiles.ts`, and joins you: 2 full pages. **Remove demo** clears them.
 
-### Sign up with Google (optional, free)
+## Paid account (separate login, placeholder for now)
+
+- "Paid login" on the map and on the profile zone page. It's for people who **pay or buy an
+  ad**; mostly for buying things (ads, custom icons, zone images, Pulse, Reveal, memberships).
+- **Separate from the free profile.** Custom icons and zone images need it.
+- **If nothing is bought within 24 hours, the paid account is deleted.** The popup says so and
+  shows a countdown. A paid post (test mode) counts as a purchase.
+- For now "Sign in with Google" pretends and makes a TEST account on this device. The server
+  will check real Google sign-ins and enforce the 24-hour rule for everyone.
+
+### Real Google sign-in for the paid login (optional, free)
 
 1. Go to console.cloud.google.com and make a project (any name).
 2. APIs & Services → OAuth consent screen: External, app name, your email. Save.
@@ -125,8 +136,8 @@ in the browser) to every zone, sets your photo from `MY_DEMO_PHOTO` in
 4. Authorized JavaScript origins: `http://localhost:3000` (and your real domain later).
 5. Copy the Client ID into `GOOGLE_CLIENT_ID` in `src/app/config.ts`.
 
-Empty `GOOGLE_CLIENT_ID` = the Google button is hidden. Google only fills in the name and
-photo; nothing from Google is saved. The server will check Google sign-ins properly later.
+With `GOOGLE_CLIENT_ID` set, the paid login shows Google's own button (name and photo only,
+still a TEST account). Empty = the placeholder button. Nothing from Google is saved.
 
 ---
 

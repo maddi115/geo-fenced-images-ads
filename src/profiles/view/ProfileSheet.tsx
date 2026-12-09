@@ -1,11 +1,14 @@
-// The compact profile sheet at the bottom (400 x 200): the selected profile, Followings /
-// Messages, Pulse / Reveal / Follow (greyed out until payments + the server), Join / Leave / Edit.
+// The profile box at the bottom (400 x 260): red "Live at …" bar, the notification
+// (dynamic island), the selected profile + Followings / Messages, Pulse / Reveal / Follow
+// (greyed out until payments + the server), Join / Leave / Edit. Paid users get the gold look.
 // It grows taller for the Welcome screen, sign-up and editing, then shrinks back.
 
 import { Component, For, Match, Show, Switch, createSignal } from 'solid-js';
 import type { ZonePerson } from '../people';
 import { memberActions } from '../members/members-store';
-import { signedUp } from '../../identity/profile';
+import { avatar, signedUp, username } from '../../identity/profile';
+import { isPaid } from '../../paid-user/paid-store';
+import { PaidBadge } from '../../paid-user/PaidBadge';
 import { Face } from './Face';
 import { ProfileForm } from './ProfileForm';
 import { SignUp } from './SignUp';
@@ -19,6 +22,7 @@ const ACTIONS = [
 export const ProfileSheet: Component<{
   zoneId: string;
   zoneName: string;
+  count: number;
   person: ZonePerson | null;
   myKey: string;
   joined: boolean;
@@ -27,6 +31,7 @@ export const ProfileSheet: Component<{
   const [mode, setMode] = createSignal<'welcome' | 'view' | 'signup' | 'edit'>(() => (signedUp() ? 'view' : 'welcome'));
   const [busy, setBusy] = createSignal(false);
   const isMe = () => !!props.person && props.person.key === props.myKey;
+  const other = () => (props.person && !isMe() ? props.person : null);
 
   const join = async () => {
     setBusy(true);
@@ -40,6 +45,8 @@ export const ProfileSheet: Component<{
   return (
     <div class={['sheet', { tall: mode() !== 'view' }]}>
       <div class="sheet-scroll">
+        {/* red "Live at" bar, on top in every mode */}
+        <div class="sheet-live"><span class="sheet-live-dot" />Live at {props.zoneName}</div>
         <Switch>
           <Match when={mode() === 'welcome'}>
             <div class="welcome">
@@ -68,8 +75,17 @@ export const ProfileSheet: Component<{
             />
           </Match>
           <Match when={mode() === 'view'}>
+            {/* notification (dynamic island): you · really close to · them */}
+            <div class="sheet-island">
+              <Face person={{ key: props.myKey || 'me', name: username(), avatar: avatar() }} class={['island-face', { paid: isPaid() }]} />
+              <span class="island-text">{other() ? 'really close to' : `${props.count} here`}</span>
+              <Show when={other()}>
+                {(p) => <Face person={p()} class={['island-face', { paid: p().paid }]} />}
+              </Show>
+            </div>
+
             {/* who is selected + Followings / Messages */}
-            <div class="sheet-row">
+            <div class={['sheet-row', { paid: !!props.person?.paid }]}>
               <Show
                 when={props.person}
                 fallback={
@@ -81,10 +97,11 @@ export const ProfileSheet: Component<{
               >
                 {(p) => (
                   <>
-                    <Face person={p()} class="sheet-avatar" />
+                    <Face person={p()} class={['sheet-avatar', { paid: p().paid }]} />
                     <div class="sheet-card-text">
                       <div class="sheet-card-name">
                         <span class="sheet-name">{p().name}</span>
+                        <Show when={p().paid}><PaidBadge test /></Show>
                         <Show when={isMe()}><span class="sheet-you">You</span></Show>
                       </div>
                       <div class="sheet-card-bio">

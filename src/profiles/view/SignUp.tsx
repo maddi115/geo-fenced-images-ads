@@ -1,27 +1,13 @@
+// "Add your profile" (free): pick a name and photo, add a bio, then Join the zone.
+// Google sign-in is only for the separate paid account (paid-user/), not for this.
 import { Component, Show, createSignal } from 'solid-js';
-import { googleEnabled, renderGoogleButton, fetchPicture, type GoogleProfile } from '../../identity/google';
-import { setName, setAvatarFile, lettersFrom, markSignedUp } from '../../identity/profile';
+import { markSignedUp } from '../../identity/profile';
 import { memberActions } from '../members/members-store';
 import { ProfileForm } from './ProfileForm';
 
-// "Add your profile": sign up (Google, or a name + photo), add a bio, then Join the zone.
 export const SignUp: Component<{ zoneId: string; zoneName: string; onDone: () => void; onCancel: () => void }> = (props) => {
   const [step, setStep] = createSignal<'start' | 'form'>('start');
   const [note, setNote] = createSignal('');
-
-  const fromGoogle = async (p: GoogleProfile) => {
-    const letters = lettersFrom(p.givenName || p.name);
-    if (letters) setName(letters);
-    if (p.picture) {
-      const blob = await fetchPicture(p.picture);
-      if (blob) await setAvatarFile(blob);
-    }
-    setStep('form');
-  };
-
-  const googleButton = (el: HTMLDivElement) => {
-    renderGoogleButton(el, fromGoogle).catch(() => setNote("Couldn't reach Google. You can continue without it."));
-  };
 
   const join = async () => {
     markSignedUp();
@@ -36,14 +22,8 @@ export const SignUp: Component<{ zoneId: string; zoneName: string; onDone: () =>
         fallback={
           <>
             <div class="signup-title">Add your profile to {props.zoneName}</div>
-            <div class="signup-text">People in this zone will see your photo, name and bio.</div>
-            <Show when={googleEnabled}>
-              <div class="signup-google" ref={googleButton} />
-              <div class="signup-or"><span>or</span></div>
-            </Show>
-            <button class="sheet-btn primary wide" onClick={() => setStep('form')}>
-              {googleEnabled ? 'Continue without Google' : 'Sign up'}
-            </button>
+            <div class="signup-text">Free. People in this zone will see your photo, name and bio.</div>
+            <button class="sheet-btn primary wide" onClick={() => setStep('form')}>Sign up (free)</button>
             <button class="sheet-btn wide" onClick={props.onCancel}>Not now</button>
           </>
         }

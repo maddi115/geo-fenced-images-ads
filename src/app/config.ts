@@ -104,3 +104,11 @@ export const PROFILE_ZONES = {
 // APIs & Services -> Credentials -> OAuth client ID -> Web application). Free.
 // Empty = the Google button is hidden and people sign up with a name + photo.
 export const GOOGLE_CLIENT_ID = '';
+
+// Paid accounts: a separate login (Google) for people who buy things. PLACEHOLDER for now:
+// "Sign in with Google" pretends and makes a TEST account on this device.
+// If a paid account buys nothing within DELETE_AFTER_HOURS, it is deleted.
+export const PAID = {
+  DELETE_AFTER_HOURS: 24,
+  GOLD: '#f5c542', // the accent that marks paid users everywhere
+} as const;

@@ -11,6 +11,7 @@ import { checkPost, signPost, RateLimit, type RejectReason } from './post-signin
 import { username, avatar } from '../identity/profile';
 import { getMyKeys } from '../identity/keys';
 import { devLog } from '../shared/dev-log';
+import { isPaid, paidActions } from '../paid-user/paid-store';
 
 export interface Draft {
   kind: PostKind;
@@ -229,6 +230,12 @@ export const postActions = {
       setMessage(missing);
       return false;
     }
+    // paid posts (custom icon, zone image) need the paid account (a separate login)
+    if (PRICE_BY_KIND[draft.kind] > 0 && !isPaid()) {
+      setMessage('Paid posts need a paid login');
+      paidActions.openLogin();
+      return false;
+    }
 
     setBusy(true);
     try {
@@ -279,6 +286,7 @@ export const postActions = {
       }
       setDraft(() => emptyDraft(draft.kind));
       setMessage(`Posted ✓ · shows for ${LIFETIME_LABEL[signed.kind as PostKind]}`);
+      if (price > 0) paidActions.markBought(); // a purchase keeps the paid account (24-hour rule)
       return true;
     } finally {
       setBusy(false);

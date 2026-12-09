@@ -69,11 +69,6 @@ export function markSignedUp() {
   setSignedUpSignal(true);
 }
 
-/** a username from any name (e.g. from Google): first 1-5 letters A-Z, or null */
-export function lettersFrom(name: string): string | null {
-  const letters = name.normalize('NFD').replace(/[^A-Za-z]/g, '').slice(0, PROFILE.NAME_MAX_LETTERS);
-  return letters ? letters.charAt(0).toUpperCase() + letters.slice(1) : null;
-}
 
 /** the part people typed, without #1234⭐ */
 export const shortName = (full: string) => full.split('#')[0];

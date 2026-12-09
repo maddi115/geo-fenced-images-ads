@@ -212,3 +212,9 @@
   .pick-bar { bottom: calc(16px + env(safe-area-inset-bottom)); width: calc(100% - 24px); justify-content: space-between; }
   .pick-btn.primary { flex: 1; }
 }
+
+/* the paid login button sits above the post panel */
+.paid-map-row { display: flex; justify-content: flex-end; }
+@media (max-width: 640px) {
+  .paid-map-row { padding: 0 12px; }
+}

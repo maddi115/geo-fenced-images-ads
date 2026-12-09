@@ -48,10 +48,17 @@ geo-fenced-images-ads/
     │   ├── people.ts        who is in a zone (joined profiles + posters)
     │   ├── zones/           zone-types.ts, zones-store.ts, AdminZones.tsx, admin-zones.css
     │   ├── members/         member-types.ts, members-store.ts (joined profiles)
-    │   └── view/            ProfilesOverlay (top bar + page label), AppleWatchGrid (scroll),
-    │                        Pager, ProfileSheet (400 x 200), SignUp, ProfileForm, Face,
-    │                        look.ts, profiles.css
-    ├── identity/          you: keys.ts (signing key), profile.ts (name, photo, bio), google.ts
+    │   └── view/            ProfilesOverlay (Map + paid login, page label), AppleWatchGrid
+    │                        (scroll + a little sideways), Pager (numbers), ProfileSheet (the
+    │                        400 x 260 box), SignUp (free), ProfileForm, Face, look.ts, profiles.css
+    ├── identity/          you (free): keys.ts (signing key), profile.ts (name, photo, bio),
+    │                      google.ts (Google sign-in, used by the paid login)
+    ├── paid-user/         paid accounts (separate login, gold look):
+    │   ├── paid-types.ts    what a paid account looks like
+    │   ├── paid-store.ts    sign in (placeholder Google), sign out, 24-hour rule, "bought"
+    │   ├── PaidLogin.tsx    "Paid login" button (map + zone page) and the disclaimer popup
+    │   ├── PaidBadge.tsx    the gold ★ PAID badge
+    │   └── paid-user.css
     ├── payments/          checkout.ts + CheckoutModal.tsx + checkout.css (test mode)
     ├── shared/            images/ (JPEG XL, resize), work/ (anti-spam puzzle worker), dev-log.ts
     └── dev/               demo-profiles.ts (only in npm run dev)
@@ -64,9 +71,11 @@ main.tsx → app/App → map/MapScreen
                        ├── map/engine (C++ bridge)   ← draws posts + profile zones
                        ├── posts/PostComposer        ← posts-store
                        ├── payments/CheckoutModal    ← checkout
+                       ├── paid-user/PaidLogin       ← paid-store, members-store
                        ├── profiles/zones/AdminZones ← zones-store, members-store
                        └── profiles/view/ProfilesOverlay ← zones-store, members-store, people, posts-store
 everything → identity/ (keys, profile) and shared/ (images, work, dev log)
+posts-store, members-store, the profile box → paid-user/paid-store (is this person paid?)
 ```
 
 ## How data flows
@@ -79,6 +88,10 @@ everything → identity/ (keys, profile) and shared/ (images, work, dev log)
   `public/profile-zones.json` → every visitor loads it and checks the admin signature.
 - **Joining a zone:** ProfileSheet → SignUp/ProfileForm → `members-store.join()` signs your
   profile → `people.ts` puts you first in that zone → the grid and sheet show you.
+- **Paid account:** "Paid login" → popup with the disclaimer → `paid-store.signIn()` (placeholder
+  Google, TEST account) → 24-hour countdown starts. A paid post (custom icon, zone image) needs
+  it and calls `markBought()`, which stops the countdown. No purchase in 24 h = deleted.
+  Joined profiles carry a signed `paid` flag, so paid users get the gold look.
 - **Tapping a zone:** C++ hit-test → `engine.ts` → `zones-store.open()` → ProfilesOverlay
   grows from the tap point.
 
@@ -90,6 +103,7 @@ everything → identity/ (keys, profile) and shared/ (images, work, dev log)
 | Profile zones | `profiles/zones/zones-store.ts` | `public/profile-zones.json` (+ admin's working copy) |
 | Joined profiles | `profiles/members/members-store.ts` | localStorage |
 | Your key, name, photo, bio | `identity/keys.ts`, `identity/profile.ts` | localStorage |
+| Paid account (TEST) | `paid-user/paid-store.ts` | localStorage |
 | Settings | `app/config.ts` | the code |
 
 ## Coming later

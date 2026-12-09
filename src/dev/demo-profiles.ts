@@ -56,6 +56,7 @@ export async function addDemoProfiles(zoneId: string, count = NAMES.length): Pro
       name: `${NAMES[i % NAMES.length]}#${1000 + ((i * 7919) % 9000)}${TAGS[i % TAGS.length]}`,
       avatar: await avatarFor(`${zoneId}-${i}`),
       bio: BIOS[i % BIOS.length],
+      paid: i % 6 === 2, // a few paid users, to see the gold look
       joinedAt,
       expiresAt: joinedAt + stay,
     };

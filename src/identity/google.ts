@@ -1,6 +1,7 @@
 import { GOOGLE_CLIENT_ID } from '../app/config';
 
-// "Sign up with Google" (Google Identity Services, free).
+// "Sign in with Google" for the PAID account (Google Identity Services, free). Used by
+// paid-user/PaidLogin.tsx when GOOGLE_CLIENT_ID is set; otherwise the paid login pretends.
 // For now it only fills in your name and photo. Nothing from Google is saved:
 // not your email, not the sign-in ticket. When the C server exists, it will check the
 // ticket properly and link the Google account to your signing key.

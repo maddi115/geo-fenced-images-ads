@@ -14,6 +14,7 @@ export interface ZonePerson {
   avatar: string | null;
   bio: string;
   joined: boolean; // added their profile to this zone
+  paid: boolean;   // has a paid account (gold look)
   posts: Post[];   // their posts inside this zone, newest first
   latest: number;  // when they joined, or their newest post here
 }
@@ -48,7 +49,7 @@ export function peopleInZone(
 
   for (const m of members) {
     if (m.zoneId !== zone.id || m.expiresAt <= now) continue;
-    byKey.set(m.key, { key: m.key, name: m.name, avatar: m.avatar, bio: m.bio, joined: true, posts: [], latest: m.joinedAt });
+    byKey.set(m.key, { key: m.key, name: m.name, avatar: m.avatar, bio: m.bio, joined: true, paid: m.paid, posts: [], latest: m.joinedAt });
   }
 
   for (const p of posts) {
@@ -56,7 +57,7 @@ export function peopleInZone(
     const a = p.author;
     let person = byKey.get(a.key);
     if (!person) {
-      person = { key: a.key, name: a.name, avatar: a.avatar, bio: '', joined: false, posts: [], latest: 0 };
+      person = { key: a.key, name: a.name, avatar: a.avatar, bio: '', joined: false, paid: false, posts: [], latest: 0 };
       byKey.set(a.key, person);
     }
     person.posts.push(p);

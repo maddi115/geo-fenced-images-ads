@@ -9,6 +9,7 @@ import {
 } from './my-location';
 import { PostComposer } from '../posts/PostComposer';
 import { CheckoutModal } from '../payments/CheckoutModal';
+import { PaidLoginButton, PaidLoginPopup } from '../paid-user/PaidLogin';
 import { posts, draft, drawMode, picking, postActions } from '../posts/posts-store';
 import { PickLocation } from './PickLocation';
 import { ProfilesOverlay } from '../profiles/view/ProfilesOverlay';
@@ -200,6 +201,9 @@ export const MapScreen: Component = () => {
       </Show>
 
       <div class={['interface-layer', { 'is-picking': picking() }]}>
+        <div class="paid-map-row">
+          <PaidLoginButton theme="light" />
+        </div>
         <PostComposer />
         <Show when={isAdmin() || adminRequested}>
           <AdminZones />
@@ -248,6 +252,7 @@ export const MapScreen: Component = () => {
       </div>
 
       <CheckoutModal />
+      <PaidLoginPopup />
       <ProfilesOverlay />
     </div>
   );

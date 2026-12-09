@@ -50,6 +50,16 @@ comes later. No Leaflet, MapLibre, Supabase or Next.js. `archive/` holds old ver
 - **Nothing heavy runs while idle.** The map and the profiles grid only draw when something moves.
 - After changing `engine/src/*`, rebuild: `./engine/build.sh` (commits `public/engine.wasm`).
 
+## Free profile vs paid account
+
+- **Free profile** (`identity/`, `profiles/members/`): name, photo, bio, join zones. Free.
+- **Paid account** (`paid-user/`): a separate Google login for people who buy things.
+  PLACEHOLDER for now: sign-in pretends and makes a TEST account on the device.
+- **24-hour rule:** a paid account that buys nothing within `PAID.DELETE_AFTER_HOURS` is deleted.
+  The disclaimer in `PaidLogin.tsx` must always say so. Any purchase calls `paidActions.markBought()`.
+- Paid users are marked with the gold accent (`PAID.GOLD`) everywhere; keep it subtle and on-brand.
+- Never mix the two: Google is only for the paid account.
+
 ## Trust rules
 
 - Posts, profile zones and joined profiles are **signed** (Ed25519). Everything that comes in

@@ -3,6 +3,7 @@ import { PROFILE_ZONES } from '../../app/config';
 import { getMyKeys, signText, verifyText } from '../../identity/keys';
 import { username, avatar, bio, isValidFullName } from '../../identity/profile';
 import { MemberSchema, memberSignedText, type Member } from './member-types';
+import { isPaid } from '../../paid-user/paid-store';
 
 // Profiles people added to a zone with "Join zone".
 //
@@ -10,7 +11,7 @@ import { MemberSchema, memberSignedText, type Member } from './member-types';
 // receiveMembers() is where profiles from the server will come in later: every one is
 // checked (signature, expiry) the same way as yours.
 
-const LOCAL_KEY = 'geofence-studio:members:v1';
+const LOCAL_KEY = 'geofence-studio:members:v2'; // v2: profiles carry the paid flag
 const HOUR = 60 * 60 * 1000;
 const MAX_STAY = PROFILE_ZONES.JOIN_HOURS * HOUR;
 
@@ -79,7 +80,7 @@ export function myMemberIn(zoneId: string, myKey: string, now = Date.now()): Mem
 
 async function signMine(zoneId: string, joinedAt: number, expiresAt: number): Promise<Member> {
   const keys = await getMyKeys();
-  const unsigned = { zoneId, key: keys.publicKey, name: username(), avatar: avatar(), bio: bio(), joinedAt, expiresAt };
+  const unsigned = { zoneId, key: keys.publicKey, name: username(), avatar: avatar(), bio: bio(), paid: isPaid(), joinedAt, expiresAt };
   return { ...unsigned, sig: await signText(memberSignedText(unsigned), keys) };
 }
 
@@ -102,7 +103,7 @@ export const memberActions = {
     replace(snapshot(members).filter((m) => !(m.key === me && m.zoneId === zoneId)));
   },
 
-  /** after editing my name, photo or bio: re-sign my joined profile so it shows the new one */
+  /** after editing my name, photo or bio (or paid login / logout): re-sign my joined profile */
   async refreshMine() {
     const me = (await getMyKeys()).publicKey;
     const list = snapshot(members);

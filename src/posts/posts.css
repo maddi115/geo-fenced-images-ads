@@ -323,3 +323,7 @@
 }
 
 .profile-error { flex-basis: 100%; color: #d93025; font-size: 12px; }
+
+/* paid kinds without a paid login */
+.paid-note { padding: 6px 8px; border-radius: 6px; background: #fffaf0; border: 1px solid #f3dfa0; color: #7a5a00; font-size: 12px; }
+.paid-note .link-btn { color: #8a6400; font-weight: 700; }
