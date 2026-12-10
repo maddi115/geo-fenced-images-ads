@@ -40,6 +40,9 @@ export const MapScreen: Component = () => {
   const [adminPick, setAdminPick] = createSignal<string | null>(null);
   const pickedPost = () => posts.find((p) => p.id === adminPick()) ?? null;
   const [stats, setStats] = createSignal<EngineStats | null>(null);
+  // live map zoom for the admin / dev zoom readout
+  const [zoomNow, setZoomNow] = createSignal(0);
+  let zoomTimer = 0;
   // the C++ engine, once it has started (null until then)
   const [eng, setEng] = createSignal<MapEngine | null>(null);
   const [dragChip, setDragChip] = createSignal<{ x: number; y: number; text: string } | null>(null);
@@ -78,6 +81,12 @@ export const MapScreen: Component = () => {
         if (at) e.flyTo(at, Math.max(e.zoom, 15));
         else startLocation();
       };
+      if (import.meta.env.DEV || isAdmin() || adminRequested) {
+        zoomTimer = window.setInterval(() => {
+          const z = Math.round(e.zoom * 100) / 100;
+          if (z !== zoomNow()) setZoomNow(z);
+        }, 120);
+      }
       statsTimer = window.setInterval(() => {
         const st = e.stats();
         setStats({ ...st });
@@ -88,6 +97,7 @@ export const MapScreen: Component = () => {
     return () => {
       alive = false;
       clearInterval(statsTimer);
+      clearInterval(zoomTimer);
       e.destroy();
     };
   });
@@ -215,7 +225,7 @@ export const MapScreen: Component = () => {
       {/* top-left: Admin (admins / ?admin only) */}
       <Show when={isAdmin() || adminRequested}>
         <div class={['map-top', { 'is-busy': picking() || !!drawMode() }]}>
-          <AdminMenu engine={eng()} />
+          <AdminMenu engine={eng()} zoom={zoomNow()} />
         </div>
       </Show>
 
@@ -261,6 +271,7 @@ export const MapScreen: Component = () => {
                 frame: {st().frameMs.toFixed(2)} ms = {st().budgetPct.toFixed(1)}% of the 16.7 ms budget
               </div>
               <div>tiles: {st().tiles} · build {st().tileBuildMs.toFixed(1)} ms · {st().workers} workers</div>
+              <div>zoom: <b>{zoomNow().toFixed(2)}</b></div>
             </Show>
           </div>
         )}

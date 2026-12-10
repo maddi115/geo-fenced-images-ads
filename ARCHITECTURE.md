@@ -29,7 +29,8 @@ geo-fenced-images-ads/
     ├── map/               the map screen
     │   ├── MapScreen.tsx    puts everything together, keeps the engine in sync
     │   ├── MeMenu.tsx       "Me" (top-left): your name + photo, paid account, your posts
-    │   ├── AdminMenu.tsx    "Admin" (admins / ?admin only): the profile zones panel
+    │   ├── AdminMenu.tsx    "Admin" (admins / ?admin only): live zoom, profile zones, posts
+    │   ├── detail-levels.ts what the map shows from which zoom (for the zoom readout)
     │   ├── Popover.tsx      the small button + card used by Me and Admin
     │   ├── PickLocation.tsx the pin in the middle while choosing a spot (step 2)
     │   ├── my-location.ts   GPS (blue dot)

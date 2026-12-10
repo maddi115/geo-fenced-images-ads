@@ -76,8 +76,9 @@ enum BucketId {
 
 // Dark map (the default), like the reference picture: flat dark charcoal, all roads one cool
 // grey, and the detail comes in step by step as you zoom in (so it never looks busy):
-//   freeways + main roads always · bigger streets z11 · neighborhood streets z14 ·
-//   alleys / parking lanes / service roads z17 · footpaths z18 · buildings z17
+//   freeways + main roads always · bigger streets z11 · neighborhood streets z13 ·
+//   alleys / parking lanes / service roads z16 · footpaths z17 · buildings z16
+// (src/map/detail-levels.ts lists the same zooms for the admin zoom readout: keep in step)
 // Red pixels, purple profile zones, the blue location dot and ad pictures keep their colors.
 const Style STYLES_DARK[B_COUNT] = {
   /* LANDUSE_RES    */ {FILL, hex(0x1b1b1b), {}, 0, 0},
@@ -88,10 +89,10 @@ const Style STYLES_DARK[B_COUNT] = {
   /* PARK           */ {FILL, hex(0x171817), {}, 0, 0},
   /* WATER          */ {FILL, hex(0x0e0e0e), {}, 0, 0},
   /* WATERWAY       */ {LINE, hex(0x0e0e0e), {}, 1.5f, 10},
-  /* BUILDING       */ {FILL, hex(0x202020), {}, 0, 17},
-  /* ROAD_PATH      */ {LINE, hex(0x262626), {}, 0.7f, 18},
-  /* ROAD_SERVICE   */ {LINE, hex(0x292929), {}, 1.0f, 17},
-  /* ROAD_MINOR     */ {LINE, hex(0x2e2e2e), {}, 1.4f, 14},
+  /* BUILDING       */ {FILL, hex(0x202020), {}, 0, 16},
+  /* ROAD_PATH      */ {LINE, hex(0x262626), {}, 0.7f, 17},
+  /* ROAD_SERVICE   */ {LINE, hex(0x292929), {}, 1.0f, 16},
+  /* ROAD_MINOR     */ {LINE, hex(0x2f2f2f), {}, 1.4f, 13},
   /* ROAD_SECONDARY */ {LINE, hex(0x333333), {}, 2.4f, 11},
   /* ROAD_PRIMARY   */ {LINE, hex(0x373737), {}, 3.2f, 7},
   /* ROAD_MOTORWAY  */ {LINE, hex(0x3c3c3c), {}, 4.4f, 5},

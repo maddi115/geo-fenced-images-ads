@@ -91,7 +91,8 @@ Force the WebGL2 renderer to compare: `http://localhost:3000/?renderer=webgl`
 The map is **dark**, flat charcoal like a "dark matter" map: grey roads (freeways a little
 wider and lighter), parks and water just a shade apart, and the street detail comes in as you
 zoom in so it never looks busy (main roads always, bigger streets from zoom 11, neighborhood
-streets from 14, alleys and service roads from 17, footpaths and buildings from 17–18), and
+streets from 13, alleys, service roads and buildings from 16, footpaths from 17; the list is
+in `src/map/detail-levels.ts`), and
 **place names**: neighborhoods in small spaced capitals, cities in normal letters, placed so they never
 overlap. Post cards are dark too. Red pixels, purple profile zones, your blue dot
 and ad pictures keep their colors so they stand out. The colors are in
@@ -172,6 +173,9 @@ gets a tip sees "💸 $5 waiting · Sign in with Google" in the box (and a green
 photo); receiving is free, they never pay anything.
 In `npm run dev`, the Admin card has **Send me a test tip** and **Get a test poke** to see
 those notices.
+
+**Zoom readout:** the ⚙ Admin button shows the live map zoom (`z15.3`), and its card says what
+the map shows at that zoom and what comes next. The dev stats box shows it too.
 
 **Admin and posts:** ⚙ Admin lists every post (tap one to fly there, **Delete** it, or
 **Reset all posts**). An admin who taps a post on the map gets a **Delete** bar at the top.

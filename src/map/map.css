@@ -43,6 +43,18 @@
 .dock > .popover > .me-btn, .dock > .paid-login-btn { height: 48px; }
 .dock .paid-login-btn { border-radius: 999px; padding: 0 16px; }
 
+/* admin: live zoom on the Admin button and in its card */
+.admin-zoom-chip {
+  margin-left: 6px;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: var(--ui-accent);
+  color: var(--ui-muted-fg);
+  font: 600 11px/16px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-variant-numeric: tabular-nums;
+}
+.admin-zoom-value { margin-left: auto; font: 600 13px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-variant-numeric: tabular-nums; }
+
 /* admin tapped a post: Delete bar, top middle */
 .admin-pick {
   position: absolute;
