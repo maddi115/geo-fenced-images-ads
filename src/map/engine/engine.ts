@@ -41,7 +41,7 @@ type Exports = {
   engine_cross_streets: (index: number, buf: number, cap: number) => number;
   engine_set_hover_info: (index: number, tex: number, w: number, h: number) => void;
   engine_set_place_label: (id: number, tex: number, w: number, h: number) => void;
-  engine_tile_failed: (z: number, x: number, y: number) => void;
+  engine_tile_failed: (z: number, x: number, y: number) => number;
   engine_tex_create: (ptr: number, w: number, h: number) => number;
   engine_tex_delete: (t: number) => void;
   engine_posts_clear: () => void;
@@ -115,7 +115,7 @@ export class MapEngine {
   private module!: WebAssembly.Module;
   private tileUrl = '';
   private tileQueue: [number, number, number][] = [];
-  private workers: { w: Worker; busy: number }[] = [];
+  private workers: { w: Worker; busy: number; ready: boolean }[] = [];
   private mainThreadBusy = 0;
   // stats
   private drawn = 0;
@@ -161,6 +161,7 @@ export class MapEngine {
     if (!backend) throw new Error('This browser supports neither WebGPU nor WebGL2');
     this.backend = backend;
     console.log(`[engine] renderer: ${backend.name}`);
+    if (import.meta.env.DEV) (window as any).__mapEngine = this; // dev only: lets tests read frames back
 
     this.module = await WebAssembly.compileStreaming(fetch(`${import.meta.env.BASE_URL}engine.wasm`));
     const instance = await WebAssembly.instantiate(this.module, {
@@ -560,7 +561,7 @@ export class MapEngine {
     for (let i = 0; i < n; i++) {
       try {
         const w = new Worker(new URL('./tile-worker.ts', import.meta.url), { type: 'module' });
-        const slot = { w, busy: 0 };
+        const slot = { w, busy: 0, ready: false };
         w.onmessage = (e) => this.onWorkerMessage(slot, e.data);
         w.postMessage({ type: 'init', module: this.module });
         this.workers.push(slot);
@@ -580,8 +581,8 @@ export class MapEngine {
     }, 400);
   }
 
-  private onWorkerMessage(slot: { busy: number }, msg: any) {
-    if (msg.type === 'ready') return this.pumpTiles();
+  private onWorkerMessage(slot: { busy: number; ready: boolean }, msg: any) {
+    if (msg.type === 'ready') { slot.ready = true; return this.pumpTiles(); }
     slot.busy--;
     if (msg.type === 'tile') {
       this.buildMsSum += msg.ms;
@@ -593,9 +594,15 @@ export class MapEngine {
       this.ex.engine_free(ptr);
       this.streetDataArrived();
     } else {
-      this.ex.engine_tile_failed(msg.z, msg.x, msg.y);
+      this.tileFailed(msg.z, msg.x, msg.y);
     }
     this.pumpTiles();
+  }
+
+  /** a tile didn't load: redraw when it's due to be tried again (the redraw asks for it) */
+  private tileFailed(z: number, x: number, y: number) {
+    const wait = this.ex.engine_tile_failed(z, x, y);
+    if (wait > 0) window.setTimeout(() => this.ex.engine_invalidate(), wait + 50);
   }
 
   private tileUrlFor(z: number, x: number, y: number) {
@@ -613,8 +620,10 @@ export class MapEngine {
       }
       return;
     }
-    while (this.tileQueue.length) {
-      const slot = this.workers.reduce((a, b) => (b.busy < a.busy ? b : a));
+    // only workers that have finished starting up (a tile sent earlier would fail)
+    const ready = this.workers.filter((w) => w.ready);
+    while (this.tileQueue.length && ready.length) {
+      const slot = ready.reduce((a, b) => (b.busy < a.busy ? b : a));
       if (slot.busy >= MAX_TILES_PER_WORKER) break;
       const [z, x, y] = this.tileQueue.pop()!; // newest first = what you're looking at now
       slot.busy++;
@@ -642,7 +651,7 @@ export class MapEngine {
       this.ex.engine_tile_upload(z, x, y, out, size);
       this.streetDataArrived();
     } catch {
-      this.ex.engine_tile_failed(z, x, y);
+      this.tileFailed(z, x, y);
     }
   }
 

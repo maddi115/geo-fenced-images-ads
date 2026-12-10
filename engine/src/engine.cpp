@@ -263,6 +263,8 @@ struct Tile {
   std::vector<NamedLine> names;
   std::vector<Place> places;
   double lastUsed = 0;
+  int fails = 0;                 // a failed tile is tried again after 1 s, 2 s, 4 s ... (max 30 s)
+  double retryAt = 0;
 };
 
 int placeClass(std::string_view c) {
@@ -1007,6 +1009,10 @@ std::vector<DrawTile> collectTiles(double now) {
       }
       Tile& t = tiles[k];
       t.lastUsed = now;
+      if (t.state == FAILED && now >= t.retryAt) {
+        t.state = LOADING;
+        js_request_tile(k.z, k.x, k.y);
+      }
       if (t.state == READY) {
         if (added.insert(k).second) out.push_back({k, &t});
         continue;
@@ -1213,10 +1219,20 @@ EXPORT(engine_tile_upload) void engine_tile_upload(int z, int x, int y, const ui
   // the street names the hover bubble was waiting for may have just arrived
   if (z == NAME_Z && hoverInfoPending && hovered >= 0) { hoverInfoPending = false; js_on_hover(hovered); }
 }
-EXPORT(engine_tile_failed) void engine_tile_failed(int z, int x, int y) {
+// A tile didn't load (offline, server hiccup). Returns how many ms until it's tried again:
+// JS redraws then, and the redraw asks for the tile again.
+EXPORT(engine_tile_failed) int engine_tile_failed(int z, int x, int y) {
   auto it = tiles.find(TileKey{z, x, y});
-  if (it != tiles.end()) it->second.state = FAILED;
+  int wait = 0;
+  if (it != tiles.end()) {
+    Tile& t = it->second;
+    t.state = FAILED;
+    t.fails++;
+    wait = int(std::min(30000.0, 1000.0 * std::pow(2.0, std::min(t.fails - 1, 5))));
+    t.retryAt = js_now_ms() + wait;
+  }
   if (z == NAME_Z && hoverInfoPending && hovered >= 0) { hoverInfoPending = false; js_on_hover(hovered); }
+  return wait;
 }
 
 // Cross streets for a post, written as UTF-8 into buf. Returns the length,

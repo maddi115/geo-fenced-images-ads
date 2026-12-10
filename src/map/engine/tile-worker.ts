@@ -11,6 +11,9 @@ type Ex = {
 };
 
 let ex: Ex | null = null;
+// tiles that arrive while the engine is still starting wait for it (instead of failing)
+let readyResolve: () => void = () => {};
+const ready = new Promise<void>((r) => (readyResolve = r));
 
 const noop = () => 0;
 const stubs = new Proxy({}, { get: () => noop });
@@ -25,6 +28,7 @@ self.onmessage = async (e: MessageEvent) => {
     });
     ex = instance.exports as unknown as Ex;
     ex._initialize();
+    readyResolve();
     (self as any).postMessage({ type: 'ready' });
     return;
   }
@@ -39,6 +43,7 @@ self.onmessage = async (e: MessageEvent) => {
         const ds = new Response(new Blob([buf]).stream().pipeThrough(new DecompressionStream('gzip')));
         buf = new Uint8Array(await ds.arrayBuffer());
       }
+      await ready;
       const t0 = performance.now();
       const e2 = ex!;
       const ptr = e2.engine_alloc(buf.length);
