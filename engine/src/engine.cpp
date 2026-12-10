@@ -74,24 +74,26 @@ enum BucketId {
   B_COUNT
 };
 
-// Dark map (the default): near-black land, blue-black water, grey roads, bigger roads brighter.
+// Dark map (the default), like the reference picture: flat charcoal land, all roads one cool
+// grey (small streets thin, freeways wider and a touch lighter), parks and water only a shade
+// apart, buildings faint and only up close. No color tints.
 // Red pixels, purple profile zones, the blue location dot and ad pictures keep their colors.
 const Style STYLES_DARK[B_COUNT] = {
-  /* LANDUSE_RES    */ {FILL, hex(0x141417), {}, 0, 0},
-  /* LANDUSE_OTHER  */ {FILL, hex(0x131316), {}, 0, 0},
-  /* LANDCOVER_WOOD */ {FILL, hex(0x101a13), {}, 0, 0},
-  /* LANDCOVER_GRASS*/ {FILL, hex(0x121913), {}, 0, 0},
-  /* LANDCOVER_OTHER*/ {FILL, hex(0x141416), {}, 0, 0},
-  /* PARK           */ {FILL, hex(0x11201a), {}, 0, 0},
-  /* WATER          */ {FILL, hex(0x0a1622), {}, 0, 0},
-  /* WATERWAY       */ {LINE, hex(0x10263a), {}, 1.5f, 8},
-  /* BUILDING       */ {FILL, hex(0x1e1e23), {}, 0, 13},
-  /* ROAD_PATH      */ {LINE, hex(0x2a2a31), {}, 1.0f, 14},
-  /* ROAD_MINOR     */ {LINE, hex(0x2f2f37), hex(0x19191e), 3.0f, 12},
-  /* ROAD_SECONDARY */ {LINE, hex(0x3c3c45), hex(0x1d1d23), 5.0f, 8},
-  /* ROAD_PRIMARY   */ {LINE, hex(0x4b4b55), hex(0x24242b), 6.0f, 6},
-  /* ROAD_MOTORWAY  */ {LINE, hex(0x5e5649), hex(0x2c2822), 7.0f, 4},
-  /* RAIL           */ {LINE, hex(0x34343c), {}, 1.2f, 10},
+  /* LANDUSE_RES    */ {FILL, hex(0x1e1e1e), {}, 0, 0},
+  /* LANDUSE_OTHER  */ {FILL, hex(0x1d1d1d), {}, 0, 0},
+  /* LANDCOVER_WOOD */ {FILL, hex(0x1b1c1b), {}, 0, 0},
+  /* LANDCOVER_GRASS*/ {FILL, hex(0x1b1c1b), {}, 0, 0},
+  /* LANDCOVER_OTHER*/ {FILL, hex(0x1d1d1d), {}, 0, 0},
+  /* PARK           */ {FILL, hex(0x1a1b1a), {}, 0, 0},
+  /* WATER          */ {FILL, hex(0x121212), {}, 0, 0},
+  /* WATERWAY       */ {LINE, hex(0x121212), {}, 1.5f, 8},
+  /* BUILDING       */ {FILL, hex(0x242424), {}, 0, 15},
+  /* ROAD_PATH      */ {LINE, hex(0x2c2c2c), {}, 0.8f, 15},
+  /* ROAD_MINOR     */ {LINE, hex(0x363636), {}, 1.6f, 12},
+  /* ROAD_SECONDARY */ {LINE, hex(0x3a3a3a), {}, 2.6f, 9},
+  /* ROAD_PRIMARY   */ {LINE, hex(0x3e3e3e), {}, 3.4f, 7},
+  /* ROAD_MOTORWAY  */ {LINE, hex(0x454545), {}, 4.6f, 5},
+  /* RAIL           */ {LINE, hex(0x0f0f0f), {}, 1.6f, 10},
 };
 
 // the light map from before, kept for a light/dark switch later
@@ -115,7 +117,7 @@ const Style STYLES_LIGHT[B_COUNT] = {
 
 constexpr bool DARK_MAP = true;
 const Style* const STYLES = DARK_MAP ? STYLES_DARK : STYLES_LIGHT;
-const RGBA MAP_BG = DARK_MAP ? hex(0x0e0e10) : hex(0xf2efe9);
+const RGBA MAP_BG = DARK_MAP ? hex(0x1e1e1e) : hex(0xf2efe9);
 
 const BucketId FILL_ORDER[] = {B_LANDUSE_RES, B_LANDUSE_OTHER, B_LANDCOVER_OTHER, B_LANDCOVER_GRASS,
                                B_LANDCOVER_WOOD, B_PARK, B_WATER, B_BUILDING};
@@ -247,13 +249,29 @@ struct NamedLine {               // a named street, in tile coordinates (for cro
   std::string name;
   std::vector<std::pair<float, float>> pts;
 };
+// Place names (neighborhoods, cities) from the tile's "place" layer.
+// class: 0 city, 1 town, 2 suburb / quarter / village, 3 neighbourhood
+struct Place {
+  std::string name;
+  uint32_t cls;
+  float x, y;                    // tile coordinates
+};
 struct Tile {
   TileState state = LOADING;
   uint32_t extent = 4096;
   Mesh buckets[B_COUNT];
   std::vector<NamedLine> names;
+  std::vector<Place> places;
   double lastUsed = 0;
 };
+
+int placeClass(std::string_view c) {
+  if (c == "city") return 0;
+  if (c == "town") return 1;
+  if (c == "suburb" || c == "quarter" || c == "village") return 2;
+  if (c == "neighbourhood") return 3;
+  return -1;
+}
 
 std::unordered_map<TileKey, Tile, TileKeyHash> tiles;
 
@@ -262,14 +280,30 @@ std::unordered_map<TileKey, Tile, TileKeyHash> tiles;
 // main thread never stalls on big city tiles.
 // blob: u32 totalBytes, u32 extent, then per bucket: u32 nFloats, u32 nIdx, f32[nFloats], u32[nIdx]
 //       then street names: u32 nLines, per line: u32 nameLen, name bytes (padded to 4), u32 nPts, f32 x,y...
+//       then place names:  u32 nPlaces, per place: u32 class, f32 x, f32 y, u32 nameLen, name bytes (padded)
 std::vector<uint8_t> buildTileBlob(const uint8_t* data, size_t len) {
   std::vector<mvt::Layer> layers = mvt::readTile(data, len);
   std::vector<float> verts[B_COUNT];
   std::vector<uint32_t> idx[B_COUNT];
   std::vector<NamedLine> names;
+  std::vector<Place> places;
   uint32_t extent = 4096;
   for (const auto& l : layers) {
     extent = l.extent ? l.extent : 4096;
+    if (l.name == "place") {
+      for (const auto& f : l.features) {
+        if (f.type != mvt::POINT) continue;
+        int cls = placeClass(l.get(f, "class"));
+        if (cls < 0) continue;
+        std::string_view n = l.get(f, "name_en");
+        if (n.empty()) n = l.get(f, "name");
+        if (n.empty() || n.size() > 64) continue;
+        auto pts = mvt::decodeGeometry(f);
+        if (pts.empty() || pts[0].empty()) continue;
+        places.push_back({std::string(n), uint32_t(cls), float(pts[0][0].x), float(pts[0][0].y)});
+      }
+      continue;
+    }
     if (l.name == "transportation_name") {
       for (const auto& f : l.features) {
         if (f.type != mvt::LINESTRING) continue;
@@ -301,6 +335,8 @@ std::vector<uint8_t> buildTileBlob(const uint8_t* data, size_t len) {
   for (int b = 0; b < B_COUNT; b++) total += 8 + verts[b].size() * 4 + idx[b].size() * 4;
   total += 4;
   for (auto& nl : names) total += 8 + pad4(nl.name.size()) + nl.pts.size() * 8;
+  total += 4;
+  for (auto& pl : places) total += 16 + pad4(pl.name.size());
   std::vector<uint8_t> out(total);
   uint8_t* w = out.data();
   auto put32 = [&](uint32_t v) { std::memcpy(w, &v, 4); w += 4; };
@@ -319,6 +355,14 @@ std::vector<uint8_t> buildTileBlob(const uint8_t* data, size_t len) {
     w += pad4(nl.name.size());
     put32(uint32_t(nl.pts.size()));
     for (auto& pt : nl.pts) { std::memcpy(w, &pt.first, 4); std::memcpy(w + 4, &pt.second, 4); w += 8; }
+  }
+  put32(uint32_t(places.size()));
+  for (auto& pl : places) {
+    put32(pl.cls);
+    std::memcpy(w, &pl.x, 4); std::memcpy(w + 4, &pl.y, 4); w += 8;
+    put32(uint32_t(pl.name.size()));
+    std::memcpy(w, pl.name.data(), pl.name.size());
+    w += pad4(pl.name.size());
   }
   return out;
 }
@@ -356,6 +400,18 @@ void uploadTileBlob(Tile& t, const uint8_t* blob, size_t len) {
       line.pts.push_back({x, y});
     }
     t.names.push_back(std::move(line));
+  }
+  // place names
+  uint32_t nPlaces = r + 4 <= end ? get32() : 0;
+  for (uint32_t i = 0; i < nPlaces && r + 16 <= end; i++) {
+    Place pl;
+    pl.cls = get32();
+    std::memcpy(&pl.x, r, 4); std::memcpy(&pl.y, r + 4, 4); r += 8;
+    uint32_t nl = get32();
+    if (r + nl > end) break;
+    pl.name.assign(reinterpret_cast<const char*>(r), nl);
+    r += (nl + 3) & ~3u;
+    t.places.push_back(std::move(pl));
   }
   t.state = READY;
 }
@@ -1007,9 +1063,74 @@ void drawBaseMap(const std::vector<DrawTile>& list) {
   }
 }
 
+// ---------------------------------------------------------------- place names
+// Each name is drawn once by JS into a texture (asked for with js_request_place_label).
+// Every frame: the names that belong at this zoom, most important first, skipping any that
+// would overlap one already placed.
+struct PlaceLabel { int tex = 0, w = 0, h = 0; bool asked = false; };
+std::vector<PlaceLabel> placeLabels;
+std::unordered_map<std::string, int> placeLabelIds; // class + name -> id
+
+const double PLACE_MIN_ZOOM[4] = {7.0, 10.0, 12.0, 13.5}; // city, town, suburb, neighbourhood
+constexpr int PLACE_MAX = 36;
+
+int placeLabelId(const Place& p) {
+  std::string key = std::to_string(p.cls) + ":" + p.name;
+  auto it = placeLabelIds.find(key);
+  if (it != placeLabelIds.end()) return it->second;
+  int id = int(placeLabels.size());
+  placeLabels.push_back({});
+  placeLabelIds[key] = id;
+  return id;
+}
+
+void drawPlaces(const std::vector<DrawTile>& list) {
+  struct Cand { const Place* p; double sx, sy; };
+  std::vector<Cand> cands;
+  for (auto& d : list) {
+    Xform xf = tileXform(d);
+    for (auto& p : d.tile->places) {
+      if (cam.zoom < PLACE_MIN_ZOOM[p.cls]) continue;
+      double sx = xf.ox + p.x * xf.scale, sy = xf.oy + p.y * xf.scale;
+      if (sx < -200 || sy < -50 || sx > cam.w + 200 || sy > cam.h + 50) continue;
+      cands.push_back({&p, sx, sy});
+    }
+  }
+  // most important first (city, town, suburb, neighbourhood); ties keep their tile order
+  std::stable_sort(cands.begin(), cands.end(), [](const Cand& a, const Cand& b) { return a.p->cls < b.p->cls; });
+  struct Box { double x0, y0, x1, y1; };
+  std::vector<Box> placed;
+  std::unordered_set<std::string> shown;
+  double pad = 10 * cam.dpr;
+  for (auto& c : cands) {
+    if (int(placed.size()) >= PLACE_MAX) break;
+    if (shown.count(c.p->name)) continue; // already placed (the same place can sit in two tiles)
+    int id = placeLabelId(*c.p);
+    PlaceLabel& l = placeLabels[id];
+    if (!l.tex) {
+      if (!l.asked) { l.asked = true; js_request_place_label(id, int(c.p->cls), c.p->name.data(), int(c.p->name.size())); }
+      continue;
+    }
+    Box b{c.sx - l.w / 2.0 - pad, c.sy - l.h / 2.0 - pad, c.sx + l.w / 2.0 + pad, c.sy + l.h / 2.0 + pad};
+    bool hit = false;
+    for (auto& o : placed) if (b.x0 < o.x1 && b.x1 > o.x0 && b.y0 < o.y1 && b.y1 > o.y0) { hit = true; break; }
+    if (hit) continue;
+    placed.push_back(b);
+    shown.insert(c.p->name);
+    drawQuad(l.tex, std::round(c.sx - l.w / 2.0), std::round(c.sy - l.h / 2.0), l.w, l.h, 1.0f);
+  }
+}
+
 } // namespace
 
 // ================================================================= exports
+EXPORT(engine_set_place_label) void engine_set_place_label(int id, int tex, int w, int h) {
+  if (id < 0 || id >= int(placeLabels.size())) { if (tex) gfx_tex_delete(tex); return; }
+  if (placeLabels[id].tex) gfx_tex_delete(placeLabels[id].tex);
+  placeLabels[id] = {tex, w, h, true};
+  dirty = true;
+}
+
 
 EXPORT(engine_alloc) void* engine_alloc(int n) { return std::malloc(size_t(n)); }
 EXPORT(engine_free) void engine_free(void* p) { std::free(p); }
@@ -1422,6 +1543,10 @@ EXPORT(engine_dblclick) void engine_dblclick(float x, float y) {
 
 // ---- one frame. Returns 0 = nothing drawn, 1 = drawn, 3 = drawn and still animating.
 EXPORT(engine_frame) int engine_frame(int w, int h, float dpr) {
+  if (dpr != cam.dpr) {
+    // place names are drawn at device pixel size: ask for them again
+    for (auto& l : placeLabels) { if (l.tex) gfx_tex_delete(l.tex); l = {}; }
+  }
   if (w != cam.w || h != cam.h || dpr != cam.dpr) { cam.w = w; cam.h = h; cam.dpr = dpr; dirty = true; }
   // focus fade (posts fading out around an open card)
   double focusTarget = focusActive() ? 1.0 : 0.0;
@@ -1472,6 +1597,7 @@ EXPORT(engine_frame) int engine_frame(int w, int h, float dpr) {
   gfx_begin(cam.w, cam.h, bg.r, bg.g, bg.b);
   auto list = collectTiles(now);
   drawBaseMap(list);
+  drawPlaces(list);
   drawPosts();
   gfx_end();
   evictTiles(now);

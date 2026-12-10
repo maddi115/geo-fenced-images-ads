@@ -7,6 +7,7 @@ import { peopleInZone } from '../people';
 import { AppleWatchGrid } from './AppleWatchGrid';
 import { Pager } from './Pager';
 import { ProfileSheet } from './ProfileSheet';
+import type { ClipStage } from './AppleWatchGrid';
 import { clips } from '../clips/clips-store';
 import { follows } from '../social/social-store';
 import './profiles.css';
@@ -32,6 +33,8 @@ export const ProfilesOverlay: Component = () => {
   const [pageDir, setPageDir] = createSignal(0);
   const [checkinRequest, setCheckinRequest] = createSignal(0);
   const [jumpTo, setJumpTo] = createSignal<{ key: string; n: number } | null>(null);
+  // what the selected face is playing right now (the box line follows it)
+  const [clipStage, setClipStage] = createSignal<{ key: string | null; stage: ClipStage }>({ key: null, stage: 'idle' });
   const following = createMemo(() => follows().map((f) => f.who));
   // the face the user moved to the middle, and who was first then (so it resets when you join)
   const [picked, setPicked] = createSignal<{ key: string | null; first: string | null } | null>(null);
@@ -84,6 +87,7 @@ export const ProfilesOverlay: Component = () => {
         clearTimeout(closeTimer);
         setShown(oz);
         setPicked(null);
+        setClipStage({ key: null, stage: 'idle' });
         setPage(0);
         setPageDir(0);
         setPhase('enter');
@@ -185,6 +189,7 @@ export const ProfilesOverlay: Component = () => {
                   jumpTo={jumpTo()}
                   onSelect={(key) => setPicked({ key, first: pagePeople()[0]?.key ?? null })}
                   onPage={goPage}
+                  onStage={(key, stage) => setClipStage({ key, stage })}
                 />
               </Show>
             </div>
@@ -199,6 +204,7 @@ export const ProfilesOverlay: Component = () => {
               myKey={myKey()}
               joined={joined()}
               onBack={requestClose}
+              playing={clipStage().key === person()?.key ? clipStage().stage : 'idle'}
               onJump={jump}
               onWatchCheckin={() => setCheckinRequest(checkinRequest() + 1)}
             />

@@ -402,6 +402,9 @@
 }
 .sheet-checkin:hover { text-decoration: underline; }
 .sheet-checkin-play { font-size: 9px; }
+/* the preview playing: plain white text (the gradient line = the check-in) */
+.sheet-preview-line { color: var(--ui-fg); -webkit-text-fill-color: var(--ui-fg); font-weight: 500; }
+.sheet-preview-line u { color: var(--ui-muted-fg); -webkit-text-fill-color: var(--ui-muted-fg); text-underline-offset: 2px; }
 .sheet-action:not(:disabled) { cursor: pointer; }
 .sheet-action:not(:disabled):hover { background: var(--ui-accent); }
 

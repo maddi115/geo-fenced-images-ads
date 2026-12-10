@@ -101,7 +101,10 @@ posts-store, members-store, the profile box → paid-user/paid-store (is this pe
 - **A post:** "+ Post" → 1 What kind → 2 Where → 3 Say something → 4 Check (posts/flow/) →
   `posts-store.submit()` signs it and solves the anti-spam puzzle →
   (paid: test checkout) → `receivePosts()` checks it like any incoming post → saved
-  (`local-posts.ts`) → MapScreen sends posts to the C++ engine, which draws them. An ad placed
+  (`local-posts.ts`) → MapScreen sends posts to the C++ engine, which draws them.
+- **Place names:** the tile worker pulls them from each tile's `place` layer; C++ picks the ones
+  that fit (most important first, no overlaps) and asks JS to draw each name once as a texture
+  (`request_place_label` → `engine_set_place_label`). An ad placed
   on older free pixels removes them (`takeover.ts`), the same way on every device.
 - **A profile zone:** admin draws it (AdminZones → engine drawing tool) → `zones-store`
   signs it with the admin key → saved in this browser → "Copy zones file" →

@@ -11,6 +11,7 @@ import { Component, For, Match, Show, Switch, createSignal } from 'solid-js';
 import { PROFILE_ZONES } from '../../app/config';
 import type { ZonePerson } from '../people';
 import type { ClipKind } from '../clips/clip-types';
+import type { ClipStage } from './AppleWatchGrid';
 import { memberActions } from '../members/members-store';
 import { avatar, signedUp, username } from '../../identity/profile';
 import { isPaid, paidActions } from '../../paid-user/paid-store';
@@ -44,6 +45,8 @@ export const ProfileSheet: Component<{
   myKey: string;
   joined: boolean;
   onBack: () => void;
+  /** what the selected person's face is playing */
+  playing: ClipStage;
   onJump: (key: string) => boolean;
   onWatchCheckin: () => void;
 }> = (props) => {
@@ -219,7 +222,11 @@ export const ProfileSheet: Component<{
                             onClick={(e) => { e.stopPropagation(); props.onWatchCheckin(); }}
                             title="Watch the check-in"
                           >
-                            ● Checked in today · {agoText(Date.now() - c().createdAt)} <span class="sheet-checkin-play">▶</span>
+                            {props.playing === 'fill' || props.playing === 'checkin'
+                              ? '● Checked in today · playing'
+                              : props.playing === 'gap' || props.playing === 'preview'
+                                ? <span class="sheet-preview-line">▶ Preview video · <u>replay check-in</u></span>
+                                : <>● Checked in today · {agoText(Date.now() - c().createdAt)} <span class="sheet-checkin-play">▶</span></>}
                           </button>
                         )}
                       </Show>

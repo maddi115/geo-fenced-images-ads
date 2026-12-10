@@ -7,7 +7,9 @@
 //     people you follow get a small white mark
 //   * the selected face: their photo first (1.5 s); if they checked in today, the neon color
 //     sweeps around and fills the photo, then the check-in plays once (once per person each
-//     visit; "Checked in today ▶" replays it) with a thin progress line; then the preview loops
+//     visit; "Checked in today ▶" replays it) with a thin progress line and a TODAY tag; a short
+//     fade back to the photo; then the preview fades in and loops with a PREVIEW tag (the ring
+//     calms down so you can tell which clip is playing)
 //   * faces grow near the top focus spot (original shrink rule, gentler); that face is selected
 //   * tap a face to select it and scroll it up to the focus spot
 //   * original circle size, spacing and pastel colors (look.ts); draws only while moving
@@ -40,8 +42,11 @@ const CHECKIN_GLOW = 'rgba(214, 64, 22, 0.8)';
 // the selected face: photo first, then (check-in) the color fill, then the clip
 const THUMB_MS = 1500;
 const FILL_MS = 700;
+const GAP_MS = 550;      // between the check-in and the preview: back to the photo
+const FADE_IN_MS = 300;  // a clip fades in over the photo
 
 type Pt = { x: number; y: number };
+export type ClipStage = 'thumb' | 'fill' | 'checkin' | 'gap' | 'preview' | 'idle';
 
 /** the original honeycomb rows: 1, 3, 2, 3, 2... (x around 0, first row at y = 0) */
 function honeycomb(count: number): Pt[] {
@@ -76,6 +81,8 @@ export const AppleWatchGrid: Component<{
   jumpTo: { key: string; n: number } | null;
   onSelect: (key: string | null) => void;
   onPage: (page: number) => void;
+  /** what the selected face is playing (the box shows it too) */
+  onStage?: (key: string | null, stage: ClipStage) => void;
 }> = (props) => {
   let canvas!: HTMLCanvasElement;
   let ctx: CanvasRenderingContext2D | null = null;
@@ -106,7 +113,14 @@ export const AppleWatchGrid: Component<{
   let seqKey: string | null = null;
   let seqClips = '';                  // that person's clip URLs, to notice a new clip
   let seqT0 = 0;
-  let stage: 'thumb' | 'fill' | 'checkin' | 'preview' | 'idle' = 'idle';
+  let stage: ClipStage = 'idle';
+  let clipStartAt = 0;                // when the playing clip started (for its fade-in)
+  /** change stage and tell the parent (the box line follows it) */
+  const setStage = (st: ClipStage) => {
+    if (st === stage) return;
+    stage = st;
+    props.onStage?.(seqKey, st);
+  };
   let fillP = 0;
   let seqFrame = 0;
   const seenCheckin = new Set<string>(); // check-ins already played this visit
@@ -164,9 +178,10 @@ export const AppleWatchGrid: Component<{
   function playClip(kind: 'checkin' | 'preview') {
     const c = seqKey ? clipsNow[seqKey] : undefined;
     const clip = c?.[kind];
-    if (!seqKey || !clip) { stage = 'idle'; return; }
+    if (!seqKey || !clip) { setStage('idle'); return; }
     const id = `${seqKey}:${kind}`;
     videoFor = id;
+    clipStartAt = performance.now();
     video.src = clip.url;
     video.loop = kind === 'preview';
     video.currentTime = 0;
@@ -194,14 +209,14 @@ export const AppleWatchGrid: Component<{
       const c = clipsNow[key];
       const t = now - seqT0;
       if (stage === 'thumb' && t >= THUMB_MS) {
-        if (c?.checkin && !seenCheckin.has(key)) stage = 'fill';
-        else if (c?.preview) { stage = 'preview'; playClip('preview'); return; }
-        else { stage = 'idle'; return; }
+        if (c?.checkin && !seenCheckin.has(key)) setStage('fill');
+        else if (c?.preview) { setStage('preview'); playClip('preview'); return; }
+        else { setStage('idle'); return; }
       }
       if (stage === 'fill') {
         fillP = Math.min(1, (t - THUMB_MS) / FILL_MS);
         draw(false);
-        if (fillP >= 1) { stage = 'checkin'; seenCheckin.add(key); playClip('checkin'); return; }
+        if (fillP >= 1) { setStage('checkin'); seenCheckin.add(key); playClip('checkin'); return; }
       }
       seqFrame = requestAnimationFrame(step);
     };
@@ -210,8 +225,19 @@ export const AppleWatchGrid: Component<{
   video.onended = () => {
     // the check-in played once: now the preview (if there is one)
     if (stage !== 'checkin') return;
-    if (seqKey && clipsNow[seqKey]?.preview) { stage = 'preview'; playClip('preview'); }
-    else { stage = 'idle'; stopVideo(); draw(false); }
+    if (seqKey && clipsNow[seqKey]?.preview) {
+      // a short break: back to the photo, then the preview fades in
+      stopVideo();
+      setStage('gap');
+      const key = seqKey, t0 = performance.now();
+      const step = (now: number) => {
+        if (seqKey !== key || stage !== 'gap') return;
+        draw(false);
+        if (now - t0 >= GAP_MS) { setStage('preview'); playClip('preview'); return; }
+        seqFrame = requestAnimationFrame(step);
+      };
+      seqFrame = requestAnimationFrame(step);
+    } else { setStage('idle'); stopVideo(); draw(false); }
   };
 
   /** notify = tell the parent which face is selected (only when the user moved the list) */
@@ -235,15 +261,9 @@ export const AppleWatchGrid: Component<{
       const img = c.person.avatar ? image(c.person.avatar) : null;
       const mineNow = sel === c && seqKey === c.person.key;
       const playing = mineNow && (stage === 'checkin' || stage === 'preview') && videoFor.startsWith(`${c.person.key}:`) && video.readyState >= 2;
-      if (playing) {
-        ctx.save();
-        ctx.beginPath();
-        ctx.arc(0, 0, RADIUS, 0, Math.PI * 2);
-        ctx.clip();
-        const vw = video.videoWidth || 1, vh = video.videoHeight || 1;
-        const k = Math.max((RADIUS * 2) / vw, (RADIUS * 2) / vh);
-        ctx.drawImage(video, (-vw * k) / 2, (-vh * k) / 2, vw * k, vh * k);
-        ctx.restore();
+      const vidAlpha = playing ? Math.min(1, (performance.now() - clipStartAt) / FADE_IN_MS) : 0;
+      if (vidAlpha >= 1) {
+        // the clip covers the photo fully
       } else if (img) {
         ctx.save();
         ctx.beginPath();
@@ -258,6 +278,18 @@ export const AppleWatchGrid: Component<{
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
         ctx.fillText(c.person.name.charAt(0).toUpperCase(), 0, 3);
+      }
+      if (playing) {
+        // the clip, fading in over the photo
+        ctx.save();
+        ctx.beginPath();
+        ctx.arc(0, 0, RADIUS, 0, Math.PI * 2);
+        ctx.clip();
+        ctx.globalAlpha = vidAlpha;
+        const vw = video.videoWidth || 1, vh = video.videoHeight || 1;
+        const k = Math.max((RADIUS * 2) / vw, (RADIUS * 2) / vh);
+        ctx.drawImage(video, (-vw * k) / 2, (-vh * k) / 2, vw * k, vh * k);
+        ctx.restore();
       }
       if (c.person.paid) {
         // paid user: white ring
@@ -296,6 +328,33 @@ export const AppleWatchGrid: Component<{
         }
         ctx.restore();
       }
+      // TODAY (the check-in) / PREVIEW tag at the bottom of the face, so you know which clip it is
+      if (mineNow && ((stage === 'fill' && fillP > 0.5) || stage === 'checkin' || (stage === 'preview' && playing))) {
+        const today = stage !== 'preview';
+        const label = today ? 'TODAY' : 'PREVIEW';
+        ctx.save();
+        ctx.font = '700 10px Inter, -apple-system, sans-serif';
+        const track = 1.2;
+        const g2 = ctx;
+        const tw = [...label].reduce((n, ch) => n + g2.measureText(ch).width + track, -track);
+        const w = tw + 16, h = 18, x = -w / 2, y = RADIUS - h - 9;
+        ctx.globalAlpha = stage === 'fill' ? Math.min(1, (fillP - 0.5) * 2) : stage === 'preview' ? vidAlpha : 1;
+        ctx.beginPath();
+        ctx.roundRect(x, y, w, h, h / 2);
+        if (today) {
+          const lg = ctx.createLinearGradient(x, 0, x + w, 0);
+          lg.addColorStop(0, '#ff9f1c');
+          lg.addColorStop(0.5, '#ff3b30');
+          lg.addColorStop(1, '#c8361a');
+          ctx.fillStyle = lg;
+        } else ctx.fillStyle = 'rgba(250, 250, 250, 0.94)';
+        ctx.fill();
+        ctx.fillStyle = today ? '#ffffff' : '#09090b';
+        ctx.textBaseline = 'middle';
+        let tx = -tw / 2;
+        for (const ch of label) { ctx.fillText(ch, tx, y + h / 2 + 0.5); tx += ctx.measureText(ch).width + track; }
+        ctx.restore();
+      }
       if (sel === c) {
         ctx.strokeStyle = SELECT_RING;
         ctx.lineWidth = 4;
@@ -304,17 +363,20 @@ export const AppleWatchGrid: Component<{
         ctx.stroke();
       }
       if (clipsNow[c.person.key]?.checkin) {
-        // checked in today (31 hours): a neon orange-red-pink ring with a soft glow
+        // checked in today (31 hours): a neon orange-red-blood-orange ring with a soft glow
         const g = ctx.createConicGradient(-Math.PI / 2, 0, 0);
         CHECKIN_COLORS.forEach((col, i) => g.addColorStop(i / (CHECKIN_COLORS.length - 1), col));
         // while the color fills the photo, the ring draws itself around it too
         const sweep = sel === c && seqKey === c.person.key && stage === 'fill' ? fillP : 1;
+        // during the preview the ring calms down (dimmer, no glow): the bright ring = the check-in
+        const calm = sel === c && seqKey === c.person.key && (stage === 'preview' || stage === 'gap');
         ctx.save();
         ctx.strokeStyle = g;
         ctx.lineWidth = 3.5;
         ctx.lineCap = 'round';
+        ctx.globalAlpha = calm ? 0.4 : 1;
         ctx.shadowColor = CHECKIN_GLOW;
-        ctx.shadowBlur = 14;
+        ctx.shadowBlur = calm ? 0 : 14;
         ctx.beginPath();
         ctx.arc(0, 0, RADIUS + 9, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * sweep);
         ctx.stroke();
@@ -355,15 +417,6 @@ export const AppleWatchGrid: Component<{
       ctx.restore();
     }
     ctx.restore();
-
-    // "more below": a soft fade at the bottom while the list continues
-    if (scroll < maxScroll - 1) {
-      const g = ctx.createLinearGradient(0, cssH - 48, 0, cssH);
-      g.addColorStop(0, 'rgba(0,0,0,0)');
-      g.addColorStop(1, 'rgba(0,0,0,0.9)');
-      ctx.fillStyle = g;
-      ctx.fillRect(0, cssH - 48, cssW, 48);
-    }
 
     // pull-and-hold hint: "Keep holding · page 2" with a filling bar
     if (pull) {

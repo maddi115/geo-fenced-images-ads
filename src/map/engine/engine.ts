@@ -40,6 +40,7 @@ type Exports = {
   engine_stat_tiles: () => number;
   engine_cross_streets: (index: number, buf: number, cap: number) => number;
   engine_set_hover_info: (index: number, tex: number, w: number, h: number) => void;
+  engine_set_place_label: (id: number, tex: number, w: number, h: number) => void;
   engine_tile_failed: (z: number, x: number, y: number) => void;
   engine_tex_create: (ptr: number, w: number, h: number) => number;
   engine_tex_delete: (t: number) => void;
@@ -998,7 +999,70 @@ export class MapEngine {
       on_my_location_moved: () => this.events.onMyLocationMoved?.(),
       log: (p: number, l: number) => console.log('[engine]', this.str(p, l)),
       now_ms: () => performance.now(),
+      request_place_label: (id: number, cls: number, p: number, l: number) => {
+        const name = this.str(p, l);
+        // draw it after C++ returns from this call
+        queueMicrotask(() => {
+          const t = this.placeLabelTex(name, cls);
+          this.ex.engine_set_place_label(id, t.tex, t.w, t.h);
+        });
+      },
     };
+  }
+
+  // place names on the dark map (like the reference): neighborhoods in small spaced capitals,
+  // cities in normal letters, a bit brighter; grey with a dark outline so they read anywhere
+  private placeLabelTex(name: string, cls: number): Tex {
+    const dpr = this.dpr;
+    const style = [
+      { size: 15, weight: 500, color: '#b4b4b4', caps: false, track: 0 },    // city
+      { size: 13, weight: 500, color: '#9c9c9c', caps: false, track: 0 },    // town
+      { size: 11, weight: 600, color: '#808080', caps: true, track: 0.14 },  // suburb
+      { size: 10, weight: 600, color: '#6e6e6e', caps: true, track: 0.14 },  // neighbourhood
+    ][cls] ?? { size: 11, weight: 600, color: '#808080', caps: true, track: 0.14 };
+    const text = style.caps ? name.toUpperCase() : name;
+    const px = style.size * dpr;
+    const font = `${style.weight} ${px}px ${FONT_FAMILY}`;
+    const meas = document.createElement('canvas').getContext('2d')!;
+    meas.font = font;
+    const track = style.track * px;
+    // long neighborhood names go on two lines, like the reference ("HISTORIC SOUTH / CENTRAL ...")
+    const words = text.split(' ');
+    const widthOf = (t: string) => meas.measureText(t).width + Math.max(0, t.length - 1) * track;
+    const lines: string[] = [];
+    const maxW = (style.caps ? 120 : 220) * dpr;
+    let line = '';
+    for (const w of words) {
+      const test = line ? `${line} ${w}` : w;
+      if (line && widthOf(test) > maxW) { lines.push(line); line = w; } else line = test;
+    }
+    if (line) lines.push(line);
+    const halo = 3 * dpr;
+    const lineH = Math.round(px * 1.25);
+    const w = Math.ceil(Math.max(...lines.map(widthOf)) + halo * 2 + 2);
+    const h = Math.ceil(lineH * lines.length + halo * 2);
+    const cv = document.createElement('canvas');
+    cv.width = w;
+    cv.height = h;
+    const ctx = cv.getContext('2d')!;
+    ctx.font = font;
+    ctx.textBaseline = 'middle';
+    ctx.lineJoin = 'round';
+    ctx.lineWidth = halo;
+    ctx.strokeStyle = 'rgba(22, 22, 22, 0.9)';
+    ctx.fillStyle = style.color;
+    lines.forEach((ln, i) => {
+      const lw = widthOf(ln);
+      let x = (w - lw) / 2;
+      const y = halo + lineH * (i + 0.5);
+      // letter by letter, so the spacing works in every browser
+      for (const ch of ln) {
+        ctx.strokeText(ch, x, y);
+        ctx.fillText(ch, x, y);
+        x += meas.measureText(ch).width + track;
+      }
+    });
+    return this.uploadCanvas(cv);
   }
 
   private wasiImports() {
