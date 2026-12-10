@@ -74,7 +74,28 @@ enum BucketId {
   B_COUNT
 };
 
-const Style STYLES[B_COUNT] = {
+// Dark map (the default): near-black land, blue-black water, grey roads, bigger roads brighter.
+// Red pixels, purple profile zones, the blue location dot and ad pictures keep their colors.
+const Style STYLES_DARK[B_COUNT] = {
+  /* LANDUSE_RES    */ {FILL, hex(0x141417), {}, 0, 0},
+  /* LANDUSE_OTHER  */ {FILL, hex(0x131316), {}, 0, 0},
+  /* LANDCOVER_WOOD */ {FILL, hex(0x101a13), {}, 0, 0},
+  /* LANDCOVER_GRASS*/ {FILL, hex(0x121913), {}, 0, 0},
+  /* LANDCOVER_OTHER*/ {FILL, hex(0x141416), {}, 0, 0},
+  /* PARK           */ {FILL, hex(0x11201a), {}, 0, 0},
+  /* WATER          */ {FILL, hex(0x0a1622), {}, 0, 0},
+  /* WATERWAY       */ {LINE, hex(0x10263a), {}, 1.5f, 8},
+  /* BUILDING       */ {FILL, hex(0x1e1e23), {}, 0, 13},
+  /* ROAD_PATH      */ {LINE, hex(0x2a2a31), {}, 1.0f, 14},
+  /* ROAD_MINOR     */ {LINE, hex(0x2f2f37), hex(0x19191e), 3.0f, 12},
+  /* ROAD_SECONDARY */ {LINE, hex(0x3c3c45), hex(0x1d1d23), 5.0f, 8},
+  /* ROAD_PRIMARY   */ {LINE, hex(0x4b4b55), hex(0x24242b), 6.0f, 6},
+  /* ROAD_MOTORWAY  */ {LINE, hex(0x5e5649), hex(0x2c2822), 7.0f, 4},
+  /* RAIL           */ {LINE, hex(0x34343c), {}, 1.2f, 10},
+};
+
+// the light map from before, kept for a light/dark switch later
+const Style STYLES_LIGHT[B_COUNT] = {
   /* LANDUSE_RES    */ {FILL, hex(0xebe6df), {}, 0, 0},
   /* LANDUSE_OTHER  */ {FILL, hex(0xe9e2dc), {}, 0, 0},
   /* LANDCOVER_WOOD */ {FILL, hex(0xcfe3c2), {}, 0, 0},
@@ -91,6 +112,10 @@ const Style STYLES[B_COUNT] = {
   /* ROAD_MOTORWAY  */ {LINE, hex(0xf6b66b), hex(0xd08c3a), 7.0f, 4},
   /* RAIL           */ {LINE, hex(0xbdbdbd), {}, 1.2f, 10},
 };
+
+constexpr bool DARK_MAP = true;
+const Style* const STYLES = DARK_MAP ? STYLES_DARK : STYLES_LIGHT;
+const RGBA MAP_BG = DARK_MAP ? hex(0x0e0e10) : hex(0xf2efe9);
 
 const BucketId FILL_ORDER[] = {B_LANDUSE_RES, B_LANDUSE_OTHER, B_LANDCOVER_OTHER, B_LANDCOVER_GRASS,
                                B_LANDCOVER_WOOD, B_PARK, B_WATER, B_BUILDING};
@@ -511,9 +536,10 @@ struct Area {
 };
 std::vector<Area> areas;
 int hoveredArea = -1;          // mouse is over it (desktop): drawn a bit stronger
-const RGBA areaFill = hex(0x8b5cf6, 0.16f);
-const RGBA areaFillHover = hex(0x8b5cf6, 0.26f);
-const RGBA areaBorder = hex(0x7c3aed);
+// brighter on the dark map so profile zones stand out
+const RGBA areaFill = DARK_MAP ? hex(0x8b5cf6, 0.24f) : hex(0x8b5cf6, 0.16f);
+const RGBA areaFillHover = DARK_MAP ? hex(0x8b5cf6, 0.36f) : hex(0x8b5cf6, 0.26f);
+const RGBA areaBorder = DARK_MAP ? hex(0xa78bfa) : hex(0x7c3aed);
 
 void destroyArea(Area& a) {
   a.fill.destroy();
@@ -777,7 +803,7 @@ void drawMyLocation() {
     if (accPx > dotR * 1.5) drawCircle(sx, sy, accPx, hex(0x4285f4, 0.15f));
   }
   if (draggingLoc) dotR *= 1.25;
-  drawCircle(sx, sy, dotR + 4 * cam.dpr, hex(0x000000, 0.12f)); // soft edge
+  drawCircle(sx, sy, dotR + 4 * cam.dpr, hex(0x4285f4, 0.25f)); // soft blue edge (dark map)
   drawCircle(sx, sy, dotR + 2.5 * cam.dpr, hex(0xffffff));       // white ring
   drawCircle(sx, sy, dotR, hex(0x4285f4));                       // Google blue
 }
@@ -1442,7 +1468,7 @@ EXPORT(engine_frame) int engine_frame(int w, int h, float dpr) {
   dirty = false;
 
   double now = js_now_ms();
-  RGBA bg = hex(0xf2efe9);
+  RGBA bg = MAP_BG;
   gfx_begin(cam.w, cam.h, bg.r, bg.g, bg.b);
   auto list = collectTiles(now);
   drawBaseMap(list);

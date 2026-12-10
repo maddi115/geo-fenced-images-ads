@@ -368,7 +368,7 @@
 .island-face.paid { border-color: #ffffff; }
 
 /* check-in today: green ring on the face, a "Checked in today" line you can tap to watch it */
-/* check-in today: a neon orange -> red -> pink ring with a soft glow (same as the grid) */
+/* check-in today: a neon orange -> red -> blood orange ring with a soft glow (same as the grid) */
 .neon-ring { position: relative; flex: none; display: inline-flex; border-radius: 50%; }
 .neon-ring.on::before {
   content: '';
@@ -376,10 +376,10 @@
   inset: -4px;
   border-radius: 50%;
   padding: 2.5px;
-  background: conic-gradient(from 0deg, #ff9f1c, #ff3b30, #ff2d95, #ff9f1c);
+  background: conic-gradient(from 0deg, #ff9f1c, #ff3b30, #c8361a, #ff9f1c);
   -webkit-mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
   mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
-  filter: drop-shadow(0 0 5px rgba(255, 45, 149, 0.7));
+  filter: drop-shadow(0 0 5px rgba(214, 64, 22, 0.8));
   pointer-events: none;
 }
 .sheet-checkin {
@@ -391,7 +391,7 @@
   border: 0;
   background: none;
   font: 600 12px/1.4 var(--ui-font);
-  background: linear-gradient(90deg, #ff9f1c, #ff3b30 45%, #ff2d95);
+  background: linear-gradient(90deg, #ff9f1c, #ff3b30 45%, #c8361a);
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;
@@ -568,11 +568,11 @@
 .me-tile:disabled { opacity: 0.5; cursor: not-allowed; }
 .me-tile-icon { width: 48px; height: 48px; display: flex; align-items: center; justify-content: center; font-size: 26px; }
 .me-tile.checkin .me-tile-icon {
-  background: linear-gradient(135deg, #ff9f1c, #ff3b30 50%, #ff2d95);
+  background: linear-gradient(135deg, #ff9f1c, #ff3b30 50%, #c8361a);
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;
-  filter: drop-shadow(0 0 6px rgba(255, 45, 149, 0.6));
+  filter: drop-shadow(0 0 6px rgba(214, 64, 22, 0.7));
 }
 .me-tile-video { width: 48px; height: 48px; border-radius: 50%; object-fit: cover; }
 .me-tile-title { font-weight: 600; font-size: 14px; }
@@ -638,8 +638,8 @@
   color: var(--ui-fg);
   font: 600 12px/1 var(--ui-font);
   cursor: pointer;
-  border-color: rgba(255, 45, 149, 0.55);
-  box-shadow: 0 0 12px rgba(255, 45, 149, 0.25);
+  border-color: rgba(214, 64, 22, 0.6);
+  box-shadow: 0 0 12px rgba(214, 64, 22, 0.25);
 }
 .sheet-island.notice:hover { background: var(--ui-muted); }
 

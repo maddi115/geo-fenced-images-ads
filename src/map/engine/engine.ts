@@ -693,16 +693,24 @@ export class MapEngine {
     const { cv, ctx, m } = shadowCanvas(W, bodyH + arrow, dpr);
     // card with a small pointer at the bottom
     ctx.save();
-    ctx.shadowColor = 'rgba(60, 64, 67, 0.3)';
+    ctx.shadowColor = 'rgba(0, 0, 0, 0.5)';
     ctx.shadowBlur = 6 * dpr;
     ctx.shadowOffsetY = 2 * dpr;
-    ctx.fillStyle = '#fff';
+    ctx.fillStyle = CARD.bg;
     ctx.beginPath();
     ctx.roundRect(m, m, W, bodyH, 12 * dpr);
     ctx.moveTo(m + W / 2 - arrow, m + bodyH - 1);
     ctx.lineTo(m + W / 2, m + bodyH + arrow);
     ctx.lineTo(m + W / 2 + arrow, m + bodyH - 1);
     ctx.fill();
+    ctx.restore();
+    // thin border, like the rest of the app (dark map)
+    ctx.save();
+    ctx.strokeStyle = CARD.border;
+    ctx.lineWidth = dpr;
+    ctx.beginPath();
+    ctx.roundRect(m + dpr / 2, m + dpr / 2, W - dpr, bodyH - dpr, 12 * dpr);
+    ctx.stroke();
     ctx.restore();
 
     if (img && thumb) {
@@ -712,7 +720,7 @@ export class MapEngine {
       ctx.roundRect(m + pad, ty, thumb, thumb, 8 * dpr);
       ctx.clip();
       const sc = Math.max(thumb / img.width, thumb / img.height);
-      ctx.fillStyle = '#f1f3f4';
+      ctx.fillStyle = CARD.thumb;
       ctx.fillRect(m + pad, ty, thumb, thumb);
       ctx.drawImage(img, m + pad + (thumb - img.width * sc) / 2, ty + (thumb - img.height * sc) / 2, img.width * sc, img.height * sc);
       ctx.restore();
@@ -742,12 +750,12 @@ export class MapEngine {
       }
       ctx.restore();
       ctx.font = nameFont;
-      ctx.fillStyle = '#3c4043';
+      ctx.fillStyle = CARD.soft;
       ctx.fillText(author.name, m + textX + r * 2 + 7 * dpr, cy, textW - r * 2 - 7 * dpr);
       y += nameLH + 4 * dpr;
     }
 
-    ctx.fillStyle = '#202124';
+    ctx.fillStyle = CARD.text;
     ctx.font = titleFont;
     lines.forEach((l, i) => ctx.fillText(l, m + textX, y + titleLH * (i + 0.5), textW));
     y += lines.length * titleLH + gap;
@@ -765,7 +773,7 @@ export class MapEngine {
     ctx.arc(px, py - r * 0.35, r * 0.4, 0, Math.PI * 2);
     ctx.fill();
     ctx.font = addrFont;
-    ctx.fillStyle = '#5f6368';
+    ctx.fillStyle = CARD.muted;
     const addrText = address === null ? 'Finding cross streets…' : address || 'No street names here';
     ctx.fillText(addrText, m + textX + 16 * dpr, y + addrLH / 2, textW - 16 * dpr);
     y += addrLH + 2 * dpr;
@@ -773,7 +781,7 @@ export class MapEngine {
     // when: "Posted 3:42 PM · 2h ago · 22h left"
     if (timeLH) {
       ctx.font = timeFont;
-      ctx.fillStyle = '#80868b';
+      ctx.fillStyle = CARD.faint;
       ctx.fillText(timeLine(info.createdAt, info.expiresAt), m + textX, y + timeLH / 2, textW);
     }
 
@@ -893,12 +901,12 @@ export class MapEngine {
       ctx.arc(px + pinW / 2, cy - 1.5 * dpr, 1.6 * dpr, 0, Math.PI * 2);
       ctx.fill();
       ctx.font = addrFont;
-      ctx.fillStyle = '#5f6368';
+      ctx.fillStyle = CARD.muted;
       ctx.textBaseline = 'middle';
       ctx.textAlign = 'left';
       ctx.fillText(addr, px + pinW + 4 * dpr, cy, addrW);
       // comment
-      ctx.fillStyle = '#202124';
+      ctx.fillStyle = CARD.text;
       ctx.font = font;
       const ty = fy + rowH + 5 * dpr;
       lines.forEach((l, i) => ctx.fillText(l, m + pad.x, ty + lineH * (i + 0.5)));
@@ -922,7 +930,7 @@ export class MapEngine {
       const cardH = Math.ceil(lines.length * lineH + pad.y * 2);
       const { cv, ctx, m } = shadowCanvas(cardW, cardH, dpr);
       card(ctx, m, m, cardW, cardH, 8 * dpr, dpr, draft);
-      ctx.fillStyle = '#202124';
+      ctx.fillStyle = CARD.text;
       ctx.font = font;
       ctx.textBaseline = 'middle';
       lines.forEach((l, i) => ctx.fillText(l, m + pad.x, m + pad.y + lineH * (i + 0.5)));
@@ -1089,19 +1097,39 @@ function shadowCanvas(w: number, h: number, dpr: number) {
   return { cv, ctx: cv.getContext('2d')!, m };
 }
 
+// post labels and the hover card on the dark map: the app's black cards (zinc colors)
+const CARD = {
+  bg: '#18181b',
+  border: '#3f3f46',
+  thumb: '#27272a',
+  text: '#fafafa',
+  soft: '#d4d4d8',
+  muted: '#a1a1aa',
+  faint: '#71717a',
+};
+
 function card(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number, dpr: number, dashed: boolean) {
   ctx.save();
-  ctx.shadowColor = 'rgba(60, 64, 67, 0.32)';
+  ctx.shadowColor = 'rgba(0, 0, 0, 0.45)';
   ctx.shadowBlur = 4 * dpr;
   ctx.shadowOffsetY = 1 * dpr;
-  ctx.fillStyle = '#fff';
+  ctx.fillStyle = CARD.bg;
   ctx.beginPath();
   ctx.roundRect(x, y, w, h, r);
   ctx.fill();
   ctx.restore();
+  if (!dashed) {
+    ctx.save();
+    ctx.strokeStyle = CARD.border;
+    ctx.lineWidth = dpr;
+    ctx.beginPath();
+    ctx.roundRect(x + dpr / 2, y + dpr / 2, w - dpr, h - dpr, r);
+    ctx.stroke();
+    ctx.restore();
+  }
   if (dashed) {
     ctx.save();
-    ctx.strokeStyle = '#9aa0a6';
+    ctx.strokeStyle = CARD.faint;
     ctx.lineWidth = dpr;
     ctx.setLineDash([4 * dpr, 3 * dpr]);
     ctx.beginPath();

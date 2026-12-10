@@ -88,6 +88,12 @@ Force the WebGL2 renderer to compare: `http://localhost:3000/?renderer=webgl`
 
 ## Using the map
 
+The map is **dark**: near-black land, blue-black water, dark green parks, grey roads (bigger
+roads brighter). Post cards are dark too. Red pixels, purple profile zones, your blue dot
+and ad pictures keep their colors so they stand out. The colors are in
+`engine/src/engine.cpp` (`STYLES_DARK`; the old light colors are kept as `STYLES_LIGHT`,
+switch with `DARK_MAP`). After changing them, rebuild with `engine/build.sh`.
+
 The screen is almost just the map:
 
 | Where | What |
@@ -133,7 +139,12 @@ kept simple: the faces, one quiet line, and one box.
   Following to jump to them. Poke someone and they see "Ana poked you · Poke back"; when you
   both have, it says "👋 You acknowledged each other". Until the server exists these stay on
   your device (messages say "Delivers when the server is live").
-- check-ins get a neon orange → red → pink ring with a soft glow
+- check-ins get a neon orange → red → blood orange ring with a soft glow
+- **when you select someone:** their photo shows for 1.5 s. If they checked in today, the
+  neon color sweeps around and fills their photo while the ring draws itself, then the
+  3-second check-in plays once with a thin white line running around it. Then their
+  preview video loops (or their photo stays). The check-in plays once per person each
+  visit; tap "● Checked in today ▶" to watch it again.
 - no dark dimming behind popups; Pulse and Reveal are hidden until they work
   (`PROFILE_ZONES.SHOW_COMING_SOON` in `src/app/config.ts` shows them greyed out)
 - paid users stand out in white: the ring, the ★ PAID badge, the card edge and the paid login
