@@ -20,6 +20,21 @@ geo-fenced-images-ads/
 │   ├── engine.wasm          compiled engine (committed)
 │   └── profile-zones.json   published profile zones (signed by the admin)
 ├── archive/               old versions, not used
+├── scripts/dev.mjs        npm run dev: builds + starts the C server, then the Vite site
+├── server/                the C server (details: server/README.md)
+│   ├── engine/              freak-kit parts: WebSocket, sandbox (FREAK_KIT_VERSION says which)
+│   ├── vendor/              Monocypher (signatures)
+│   ├── app/
+│   │   ├── main.c             one epoll loop: connections, messages, run-out items
+│   │   ├── config.h           server settings (in step with src/app/config.ts)
+│   │   ├── protocol.def       EVERY message both ways → gen/protocol.h + src/sync/gen/protocol.ts
+│   │   ├── json/ db/ checks/  JSON exactly like JavaScript, SQLite, signatures + puzzle + limits
+│   │   ├── posts/ zones/ members/ admin/   one folder per feature, like src/
+│   │   ├── paid/              ★ ALL paid stuff: stamps, accounts, ads + takeover, checkout
+│   │   ├── sync/              map squares, catch-up (negentropy), squeezed replies, live push
+│   │   └── p2p/               the server's part of P2P: signed set proofs (more in Phase 4b)
+│   ├── tests/               C tests, end-to-end test, fuzzer
+│   └── deploy/              Caddyfile, geofence.service (the $4 droplet)
 └── src/
     ├── main.tsx           starts the app
     ├── app/
@@ -78,6 +93,13 @@ geo-fenced-images-ads/
     │   └── paid-user.css
     ├── payments/          checkout.ts + CheckoutModal.tsx + checkout.css (test mode),
     │                      tips-store.ts (tips + "sign in with Google to get paid", placeholder)
+    ├── sync/              the live link to the server:
+    │   ├── live.ts          one WebSocket: reconnects (also after sleep), pieces, squeezed replies
+    │   ├── negentropy.ts    catch-up set by set (16 bucket fingerprints), live put/del, who owns which set
+    │   ├── areas.ts         map squares on screen (zoom 12)
+    │   ├── server-api.ts    every request + signed texts, paid stamp checks, plain-word errors
+    │   ├── outbox.ts        free posts made offline wait here
+    │   └── gen/protocol.ts  made from server/app/protocol.def (don't edit)
     ├── shared/            images/ (JPEG XL, resize), work/ (anti-spam puzzle worker), dev-log.ts
     └── dev/               demo-profiles.ts (only in npm run dev)
 ```
@@ -94,6 +116,7 @@ main.tsx → app/App → map/MapScreen
                        ├── paid-user/PaidLogin       ← paid-store, members-store
                        └── profiles/view/ProfilesOverlay ← zones-store, members-store, people, posts-store
 everything → identity/ (keys, profile) and shared/ (images, work, dev log)
+posts-store, zones-store, members-store, paid-store → sync/ (the server)
 posts-store, members-store, the profile box → paid-user/paid-store (is this person paid?)
 ```
 
@@ -101,21 +124,28 @@ posts-store, members-store, the profile box → paid-user/paid-store (is this pe
 
 - **A post:** "+ Post" → 1 What kind → 2 Where → 3 Say something → 4 Check (posts/flow/) →
   `posts-store.submit()` signs it and solves the anti-spam puzzle →
-  (paid: test checkout) → `receivePosts()` checks it like any incoming post → saved
-  (`local-posts.ts`) → MapScreen sends posts to the C++ engine, which draws them.
+  (paid: test checkout → `server.checkout()` → the server's stamp) → `server.post()` → the
+  server checks it all again and saves it → everyone watching that map square gets it live →
+  `receivePosts()` / the "a:" set owner checks it (paid ads need the stamp) → MapScreen sends
+  posts to the C++ engine, which draws them. Offline free posts wait in `sync/outbox.ts`.
+- **Catching up:** the map tells `posts-store.setView()` what's on screen → `areas.ts` picks
+  the map squares → `negentropy.ts` sends 16 fingerprints per square → the server answers
+  "same", or only what differs. After a reconnect or sleep it all runs again by itself.
 - **Place names:** the tile worker pulls them from each tile's `place` layer; C++ picks the ones
   that fit (most important first, no overlaps) and asks JS to draw each name once as a texture
   (`request_place_label` → `engine_set_place_label`). An ad placed
   on older free pixels removes them (`takeover.ts`), the same way on every device.
 - **A profile zone:** admin draws it (AdminZones → engine drawing tool) → `zones-store`
-  signs it with the admin key → saved in this browser → "Copy zones file" →
-  `public/profile-zones.json` → every visitor loads it and checks the admin signature.
+  signs it with the admin key → `server.zone()` → everyone gets it (set "zones") and checks
+  the admin signature. `public/profile-zones.json` is only the backup when the server is away.
 - **Joining a zone:** ProfileSheet → SignUp/ProfileForm → `members-store.join()` signs your
-  profile → `people.ts` puts you first in that zone → the grid and sheet show you.
-- **Paid account:** "Paid login" → popup with the disclaimer → `paid-store.signIn()` (placeholder
-  Google, TEST account) → 24-hour countdown starts. A paid post (custom icon, zone image) needs
-  it and calls `markBought()`, which stops the countdown. No purchase in 24 h = deleted.
-  Joined profiles carry a signed `paid` flag, so paid users get the white look.
+  profile → `server.member()` → everyone following that zone ("m:<zone id>") gets it →
+  `people.ts` puts you first in that zone → the grid and sheet show you.
+- **Paid account:** "Paid login" → popup with the disclaimer → `paid-store.signIn()` →
+  `server.paidSignIn()` (TEST account on the server) → 24-hour countdown starts. A paid post
+  needs it; buying stops the countdown. No purchase in 24 h = deleted (by the server).
+  **Paid = server stamp:** paid ads and ★ PAID profiles only count with a stamp the server
+  signed (`server/app/paid/`); phones drop the paid part without one.
 - **Tapping a zone:** C++ hit-test → `engine.ts` → `zones-store.open()` → ProfilesOverlay
   grows from the tap point.
 
@@ -123,11 +153,12 @@ posts-store, members-store, the profile box → paid-user/paid-store (is this pe
 
 | State | File | Saved in |
 | --- | --- | --- |
-| Posts + draft | `posts/posts-store.ts` | localStorage |
-| Profile zones | `profiles/zones/zones-store.ts` | `public/profile-zones.json` (+ admin's working copy) |
-| Joined profiles | `profiles/members/members-store.ts` | localStorage |
+| Posts + draft | `posts/posts-store.ts` | the server (+ a copy in localStorage) |
+| Profile zones | `profiles/zones/zones-store.ts` | the server (`public/profile-zones.json` = backup) |
+| Joined profiles | `profiles/members/members-store.ts` | the server (+ your own in localStorage) |
 | Your key, name, photo, bio | `identity/keys.ts`, `identity/profile.ts` | localStorage |
-| Paid account (TEST) | `paid-user/paid-store.ts` | localStorage |
+| Paid account (TEST) | `paid-user/paid-store.ts` | the server (`server/app/paid/`) + a copy in localStorage |
+| Server's database + key | `server/data/` | SQLite file + `server-key` (never commit) |
 | Video clips (preview, check-in) | `profiles/clips/clips-store.ts` | IndexedDB (this device) |
 | Tips (TEST) | `payments/tips-store.ts` | localStorage |
 | Chat, follows, pokes | `profiles/social/social-store.ts` | localStorage (this device) |
@@ -135,6 +166,8 @@ posts-store, members-store, the profile box → paid-user/paid-store (is this pe
 
 ## Coming later
 
-- `server/`: the C backend (freak-kit). It will feed `receivePosts()`, `receiveMembers()`
-  and the zones, so everyone sees the same thing.
-- `src/net/`: the browser side of the connection, generated from the server's protocol file.
+- **Phase 4b, P2P** (`src/p2p/` + `server/app/p2p/`): phones find each other through public
+  Nostr relays, rooms = zone pages, gossip, presence, chat and pokes direct. The server keeps
+  the final copy, seeds, holds mail for offline people, and stays the last resort. Paid stuff
+  never goes P2P.
+- **Phase 5, Stripe:** `server/app/paid/checkout.c` + new `webhooks.c` and `tips.c`.

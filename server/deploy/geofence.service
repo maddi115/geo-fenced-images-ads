@@ -1,0 +1,25 @@
+# geofence.service - keeps the C server running (systemd). On the droplet:
+#   sudo cp deploy/geofence.service /etc/systemd/system/
+#   sudo systemctl enable --now geofence
+#   journalctl -u geofence -f            (its messages)
+# Admin keys: one per line in /srv/geofence/server/data/admin-keys
+[Unit]
+Description=geofence C server
+After=network.target
+
+[Service]
+User=geofence
+WorkingDirectory=/srv/geofence/server
+ExecStart=/srv/geofence/server/geofence
+Restart=always
+RestartSec=2
+# its own lock-down on top of the server's sandbox
+NoNewPrivileges=yes
+ProtectSystem=strict
+ReadWritePaths=/srv/geofence/server/data
+ProtectHome=yes
+PrivateTmp=yes
+MemoryMax=300M
+
+[Install]
+WantedBy=multi-user.target

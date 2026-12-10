@@ -1,0 +1,40 @@
+# protocol.def - every message between the app and the server, in one place.
+# JSON text over one live connection (WebSocket). `node tools/gen-protocol.mjs` turns this file
+# into app/gen/protocol.h (C) and ../src/sync/gen/protocol.ts (TypeScript). Don't edit those.
+
+version 1
+
+const PART_BYTES 3000          # app -> server: bigger messages go in pieces (the engine reads 4 KB at a time)
+const SERVER_PART_BYTES 60000  # server -> app: pieces of big messages (fits the 256 KB send queue)
+const MAX_MESSAGE 1048576      # biggest whole message, after joining the pieces
+const BUCKETS 16               # sync: every set is split in 16 buckets by its ids
+const MAX_WATCH 64             # sets one connection can watch at once (map squares + zones + zone profiles)
+const MAX_GET 200              # ids per "get"
+const AREA_ZOOM 12             # the map squares that posts are grouped by (about 8 km across in LA)
+
+# ---- app -> server -------------------------------------------------------------------------------
+send hello          # first message: {v}
+send watch          # the sets I want live updates for: {sets: [...]}
+send sync           # my 16 bucket fingerprints for a set: {set, fp: [...16]}
+send get            # send me these items: {set, ids: [...]}
+send post           # a new post: {rid, post}
+send zone           # a new profile zone (admin-signed): {rid, zone}
+send member         # join a zone / update my joined profile: {rid, member}
+send delete         # delete a post (its author or an admin): {rid, id, at, key, sig}
+send wipe           # admin: delete every post: {rid, at, key, sig}
+send zone_delete    # admin: delete a profile zone: {rid, id, at, key, sig}
+send leave          # leave a zone: {rid, zoneId, at, key, sig}
+send paid_signin    # TEST paid login: {rid, at, key, sig}
+send checkout       # TEST purchase of a paid post: {rid, postId, kind, cents, at, key, sig}
+send part           # one piece of a big message: {id, i, n, d}
+
+# ---- server -> app -------------------------------------------------------------------------------
+recv hi             # after hello: {v, server (its key), now}
+recv same           # a set is already up to date: {set, proof}
+recv diff           # buckets that differ: {set, proof, buckets: {"3": ["id:v", ...]}}
+recv items          # items you asked for (or a whole set the first time): {set, items: [{v, item}], snapshot}
+recv put            # live: a new or changed item: {set, v, item}
+recv del            # live: an item is gone: {set, id}
+recv ok             # your request worked: {rid, ...}
+recv no             # your request was refused: {rid, why}
+recv part           # one piece of a big message: {id, i, n, d}

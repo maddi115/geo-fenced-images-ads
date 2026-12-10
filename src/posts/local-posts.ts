@@ -1,22 +1,26 @@
 import type { Post } from './post-types';
+import type { Stamp } from '../sync/negentropy';
 
-// Saves posts in this browser (localStorage). Every post is checked again when loaded
-// (signature, puzzle, expiry), so an edited or expired post is dropped.
-// v2: posts are signed now. Old unsigned test posts (v1) are not loaded.
-const KEY = 'geofence-studio:posts:v2';
+// A copy of the posts on this device (localStorage), so the map shows them right away while
+// the server catches up. Every post is checked again when loaded (signature, puzzle, expiry);
+// paid ones also need their server stamp. The server's copy always wins after the catch-up.
+// v3: posts come from the server now, with their paid stamps.
+const KEY = 'geofence-studio:posts:v3';
 
-export function loadRawPosts(): unknown[] {
+export function loadRawPosts(): { posts: unknown[]; stamps: Record<string, Stamp> } {
   try {
-    const raw = JSON.parse(localStorage.getItem(KEY) || '[]');
-    return Array.isArray(raw) ? raw : [];
+    const raw = JSON.parse(localStorage.getItem(KEY) || 'null');
+    return { posts: Array.isArray(raw?.posts) ? raw.posts : [], stamps: raw?.stamps && typeof raw.stamps === 'object' ? raw.stamps : {} };
   } catch {
-    return [];
+    return { posts: [], stamps: {} };
   }
 }
 
-export function savePosts(posts: readonly Post[]): boolean {
+export function savePosts(posts: readonly Post[], stamps: ReadonlyMap<string, Stamp>): boolean {
   try {
-    localStorage.setItem(KEY, JSON.stringify(posts));
+    const keep: Record<string, Stamp> = {};
+    for (const p of posts) { const s = stamps.get(p.id); if (s) keep[p.id] = s; }
+    localStorage.setItem(KEY, JSON.stringify({ posts, stamps: keep }));
     return true;
   } catch (e) {
     console.warn('Could not save posts (storage full?)', e);

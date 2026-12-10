@@ -87,7 +87,16 @@ export const MapScreen: Component = () => {
           if (z !== zoomNow()) setZoomNow(z);
         }, 120);
       }
+      // sync the map squares on screen with the server (only when the view moved)
+      let lastView = '';
+      const syncView = () => {
+        const a = e.screenToLngLat(0, 0), b = e.screenToLngLat(canvas.clientWidth, canvas.clientHeight);
+        const key = `${a.lat.toFixed(3)},${a.lng.toFixed(3)},${b.lat.toFixed(3)},${b.lng.toFixed(3)}`;
+        if (key !== lastView) { lastView = key; postActions.setView(a, b); }
+      };
+      syncView();
       statsTimer = window.setInterval(() => {
+        syncView();
         const st = e.stats();
         setStats({ ...st });
         reportStats(st); // dev only: prints to the npm run dev terminal

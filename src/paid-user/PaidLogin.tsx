@@ -30,9 +30,8 @@ export const PaidLoginButton: Component<{ theme: 'light' | 'dark' }> = (props) =
 };
 
 export const PaidLoginPopup: Component = () => {
-  const signedIn = (name?: string, picture?: string | null) => {
-    paidActions.signIn({ name, picture });
-    refreshProfile();
+  const signedIn = async (name?: string, picture?: string | null) => {
+    if (await paidActions.signIn({ name, picture })) refreshProfile();
   };
   const googleButton = (el: HTMLDivElement) => {
     renderGoogleButton(el, (p) => signedIn(p.name, p.picture)).catch(() => {});

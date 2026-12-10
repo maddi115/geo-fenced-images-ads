@@ -106,6 +106,18 @@ export const PROFILE_ZONES = {
   // still follow the 24-hour rule in PAID)
 } as const;
 
+// The server (server/ in this repo): keeps the final copy of everything and makes paid
+// things paid. URL '' = same site, path /ws (Caddy in production, Vite's proxy in `npm run dev`).
+// KEY: paste the server's public key here once it's deployed (printed when it starts), so
+// phones only trust paid stamps from YOUR server. '' = trust the key the server sends (dev).
+export const SERVER = {
+  URL: '',
+  KEY: '',
+  RECONNECT_MAX_MS: 30_000,
+  REQUEST_TIMEOUT_MS: 20_000,
+  MAX_MAP_AREAS: 24, // map squares synced at once (the ones nearest the middle of the screen)
+} as const;
+
 // "Sign up with Google": paste your OAuth Client ID here (Google Cloud Console ->
 // APIs & Services -> Credentials -> OAuth client ID -> Web application). Free.
 // Empty = the Google button is hidden and people sign up with a name + photo.

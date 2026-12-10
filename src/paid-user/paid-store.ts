@@ -1,10 +1,12 @@
 // Paid account state: sign in (placeholder Google), sign out, the 24-hour rule
 // (no purchase in 24 h = the paid account is deleted), and "bought something".
-// Runs on this device only for now; the server will enforce it for everyone later.
+// The SERVER keeps the real account (server/app/paid/accounts.c) and signs a stamp for it:
+// that stamp is what shows your ★ PAID badge to others. This file keeps a copy for the screens.
 
 import { createSignal } from 'solid-js';
 import { PAID } from '../app/config';
 import { PaidAccountSchema, type PaidAccount } from './paid-types';
+import { server, whyText } from '../sync/server-api';
 
 const KEY = 'geofence-studio:paid-account:v1';
 const HOUR = 60 * 60 * 1000;
@@ -77,25 +79,34 @@ export const paidActions = {
   openLogin() { setLoginOpen(true); },
   closeLogin() { setLoginOpen(false); setNotice(''); }, // the "deleted" message shows until closed
 
-  /** PLACEHOLDER Google sign-in: makes a TEST account (optionally with a name/photo from Google) */
-  signIn(from?: { name?: string; picture?: string | null }) {
+  /** PLACEHOLDER Google sign-in: the server makes a TEST account (signed with your key) */
+  async signIn(from?: { name?: string; picture?: string | null }): Promise<boolean> {
+    setNotice('Signing in…');
+    const r = await server.paidSignIn();
+    if (!r.ok || !r.account) {
+      setNotice(r.ok ? 'The server did not make an account' : whyText(r));
+      return false;
+    }
+    const until: number = r.account.until;
     const t = Date.now();
     const n = 1 + Math.floor(Math.random() * 9000);
+    const forever = until >= Number.MAX_SAFE_INTEGER;
     const a: PaidAccount = {
       id: crypto.randomUUID(),
       name: from?.name?.trim() || `Paid user ${n}`,
       email: `paiduser${n}@example.com`,
       picture: from?.picture ?? null,
-      test: true,
+      test: !!r.account.test,
       signedInAt: t,
-      deleteAt: t + PAID.DELETE_AFTER_HOURS * HOUR,
-      boughtAt: null,
+      deleteAt: forever ? t + PAID.DELETE_AFTER_HOURS * HOUR : until,
+      boughtAt: forever ? t : null,
     };
     save(a);
     setAccount(a);
     setNow(t);
     setNotice('');
     keepTime();
+    return true;
   },
 
   signOut() {

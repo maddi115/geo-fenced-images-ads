@@ -1,0 +1,15 @@
+freak-kit engine parts used by the geofence server
+from: github.com/maddi115/c-optimization-freak, commit 44484b7 (2026-11-17)
+
+Copied as-is (never edited here; update by copying again):
+  ws.c ws.h        live connections (WebSocket), a send queue per connection
+  hash.h           fast fingerprints (not used yet: sync uses SHA-256 so phones can match it)
+  pack.h           freak-kit's compressor (not used yet; kept for the P2P snapshots in Phase 4b)
+
+Copied with ONE small change (also worth adding to freak-kit itself):
+  sandbox.c        apps can add system calls to the allowlist with FK_SANDBOX_EXTRA
+                   (SQLite needs a few: file locks, fsync, pwrite, ftruncate)
+  sandbox.h        unchanged
+
+Not used (built around a tick loop + fixed-size state; this server is a database server):
+  main.c client.c http.c engine.def tools/ fuzz/

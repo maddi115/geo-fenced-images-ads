@@ -1,0 +1,20 @@
+# Caddyfile - the $4 droplet: Caddy serves the built site and passes /ws to the C server.
+# Put this in /etc/caddy/Caddyfile, change the domain, then: sudo systemctl reload caddy
+# Caddy gets the HTTPS certificate by itself.
+example.com {
+	encode zstd gzip
+
+	# live sync: the C server on 127.0.0.1:8787 (deploy/geofence.service)
+	handle /ws {
+		reverse_proxy 127.0.0.1:8787
+	}
+
+	# the site: `npm run build`, then copy dist/ to /srv/geofence/site
+	handle {
+		root * /srv/geofence/site
+		try_files {path} /index.html
+		file_server
+		header /assets/* Cache-Control "public, max-age=31536000, immutable"
+		header /engine.wasm Cache-Control "public, max-age=3600"
+	}
+}

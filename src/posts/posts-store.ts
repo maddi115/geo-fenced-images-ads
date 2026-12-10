@@ -13,6 +13,11 @@ import { username, avatar } from '../identity/profile';
 import { getMyKeys } from '../identity/keys';
 import { devLog } from '../shared/dev-log';
 import { isPaid, paidActions } from '../paid-user/paid-store';
+import { isAdmin } from '../profiles/zones/zones-store';
+import { ownSets, want, itemsOf, type Envelope, type Stamp } from '../sync/negentropy';
+import { areaOf, areasOnScreen } from '../sync/areas';
+import { server, adStampOk, whyText } from '../sync/server-api';
+import { queuePost } from '../sync/outbox';
 
 export interface Draft {
   kind: PostKind;
@@ -58,52 +63,97 @@ const [picking, setPicking] = createSignal(false);
 const [drawMode, setDrawMode] = createSignal<DrawMode>(null);
 
 // ------------------------------------------------------------ receiving posts
-// Every post goes through here, from this browser now and from peers/relays later:
-// checked (signature, puzzle, expiry), then the 10-a-minute limit per person.
+// Every post goes through here (the server, this device's copy, peers later): checked
+// (signature, puzzle, expiry). Paid ads also need the server's stamp: without one they are
+// dropped, so nobody can fake a paid ad. Posts not from the server: 10 a minute per person.
 const rate = new RateLimit();
-export const trustStats: { saved: number; rejected: Partial<Record<RejectReason, number>> } = { saved: 0, rejected: {} };
+export const trustStats: { saved: number; rejected: Partial<Record<RejectReason | 'no-stamp', number>> } = { saved: 0, rejected: {} };
+const stamps = new Map<string, Stamp>();              // post id -> its paid stamp
+const fromServer = new Map<string, Set<string>>();    // post id -> the server sets holding it
+const reject = (why: RejectReason | 'no-stamp') => { trustStats.rejected[why] = (trustStats.rejected[why] ?? 0) + 1; };
 
-export async function receivePosts(raws: unknown[]): Promise<number> {
+/** the map square a post lives in (a zone image: where its first corner is) */
+const homeArea = (p: Post) => areaOf(p.kind === 'zone' ? p.coordinates[0] : p.at);
+
+async function checked(raw: unknown, stamp: Stamp | undefined): Promise<Post | null> {
+  const r = await checkPost(raw);
+  if ('reason' in r) { reject(r.reason); return null; }
+  if (r.post.kind !== 'pixel' && !(await adStampOk(r.post, stamp))) { reject('no-stamp'); return null; }
+  return r.post;
+}
+
+function addPosts(good: Post[]) {
+  if (!good.length) return;
+  trustStats.saved += good.length;
+  // a paid ad placed on top of older free pixels deletes them (posts/takeover.ts)
+  const ids = new Set(good.map((p) => p.id));
+  savePosts(replacePosts((list) => dropTakenOver([...list.filter((p) => !ids.has(p.id)), ...good].sort((a, b) => a.createdAt - b.createdAt))), stamps);
+}
+function removePosts(ids: Set<string>) {
+  if (!ids.size || !posts.some((p) => ids.has(p.id))) return;
+  for (const id of ids) stamps.delete(id);
+  savePosts(replacePosts((list) => list.filter((p) => !ids.has(p.id))), stamps);
+}
+
+/** posts from this device or peers (not the server): checked, and 10 a minute per person */
+export async function receivePosts(raws: unknown[], given: Record<string, Stamp> = {}): Promise<number> {
   const have = new Set(posts.map((p) => p.id));
   const good: Post[] = [];
   for (const raw of raws) {
-    const r = await checkPost(raw);
-    if ('reason' in r) {
-      trustStats.rejected[r.reason] = (trustStats.rejected[r.reason] ?? 0) + 1;
-      continue;
-    }
-    const p = r.post;
-    if (have.has(p.id)) continue;
-    if (!rate.allows(p.author.key, p.createdAt)) {
-      trustStats.rejected['too-fast'] = (trustStats.rejected['too-fast'] ?? 0) + 1;
-      continue;
-    }
+    const id = (raw as { id?: string })?.id ?? '';
+    const p = await checked(raw, given[id]);
+    if (!p || have.has(p.id)) continue;
+    if (!rate.allows(p.author.key, p.createdAt)) { reject('too-fast'); continue; }
     rate.add(p.author.key, p.createdAt);
+    if (given[id]) stamps.set(id, given[id]);
     have.add(p.id);
     good.push(p);
   }
-  if (good.length) {
-    trustStats.saved += good.length;
-    // a paid ad placed on top of older free pixels deletes them (posts/takeover.ts)
-    savePosts(replacePosts((list) => dropTakenOver([...list, ...good].sort((a, b) => a.createdAt - b.createdAt))));
-  }
+  addPosts(good);
   return good.length;
 }
 
-// load saved posts (checked again), then remove posts as they expire
+// posts from the server, map square by map square (handled one at a time, in order)
+let serverChain: Promise<void> = Promise.resolve();
+ownSets('a:', {
+  put(set, id, env: Envelope) {
+    serverChain = serverChain.then(async () => {
+      const p = await checked(env.item, env.stamp);
+      if (!p || !itemsOf(set).has(id)) return;          // bad, or gone again meanwhile
+      if (!fromServer.has(id)) fromServer.set(id, new Set());
+      fromServer.get(id)!.add(set);
+      if (env.stamp) stamps.set(id, env.stamp);
+      addPosts([p]);
+    });
+  },
+  del(set, id) {
+    serverChain = serverChain.then(() => {
+      const sets = fromServer.get(id);
+      sets?.delete(set);
+      if (sets && sets.size) return;
+      fromServer.delete(id);
+      removePosts(new Set([id]));
+    });
+  },
+  // caught up: this device's old copies in this square that the server doesn't have are gone
+  synced(set) {
+    serverChain = serverChain.then(() => {
+      const gone = new Set(posts.filter((p) => !fromServer.has(p.id) && homeArea(p) === set).map((p) => p.id));
+      removePosts(gone);
+    });
+  },
+});
+
+// load this device's copy (checked again), then remove posts as they expire
 async function init() {
-  const raws = loadRawPosts();
-  const added = await receivePosts(raws);
-  const dropped = raws.length - added;
-  if (dropped > 0) {
-    if (added === 0) savePosts([]); // otherwise receivePosts already saved the good ones
-    devLog('post stats', `loaded ${added} posts, dropped ${dropped} (expired or edited) · ${JSON.stringify(trustStats.rejected)}`);
-  }
+  const saved = loadRawPosts();
+  const added = await receivePosts(saved.posts, saved.stamps);
+  const dropped = saved.posts.length - added;
+  if (dropped > 0) devLog('post stats', `loaded ${added} saved posts, dropped ${dropped} (expired, edited or no stamp yet) · ${JSON.stringify(trustStats.rejected)}`);
 }
 function removeExpired() {
   const now = Date.now();
-  if (!posts.some((p) => p.expiresAt <= now)) return;
-  savePosts(replacePosts((list) => list.filter((p) => p.expiresAt > now)));
+  removePosts(new Set(posts.filter((p) => p.expiresAt <= now).map((p) => p.id)));
 }
 if (typeof window !== 'undefined') {
   init();
@@ -242,30 +292,51 @@ export const postActions = {
         return false;
       }
 
-      // 2. pay (paid posts only)
+      // 2. pay (paid posts only): TEST checkout, then the server stamps the post as paid
       const price = PRICE_BY_KIND[draft.kind];
+      const kind = signed.kind as PostKind;
+      let stamp: Stamp | undefined;
       if (price > 0) {
-        const label = draft.kind === 'icon'
+        const label = kind === 'icon'
           ? `Custom icon (225px) · shows for ${LIFETIME_LABEL.icon}`
           : `Custom zone upload · shows for ${LIFETIME_LABEL.zone}`;
         setMessage('');
-        const paymentId = await startCheckout(label, price);
-        if (!paymentId) {
+        if (!(await startCheckout(label, price))) {
           setMessage('Payment cancelled');
           return false;
         }
-        signed.paymentId = paymentId;
+        setMessage('Paying…');
+        const paid = await server.checkout(String(signed.id), kind as 'icon' | 'zone', price);
+        if (!paid.ok) {
+          setMessage(whyText(paid));
+          return false;
+        }
+        signed.paymentId = paid.paymentId;
+        stamp = paid.stamp as Stamp;
+        paidActions.markBought(); // a purchase keeps the paid account (24-hour rule)
       }
 
-      // 3. check it like everyone else will, then save
-      const added = await receivePosts([signed]);
-      if (added === 0) {
+      // 3. send it to the server (the final copy); it reaches everyone watching that spot
+      setMessage('Sending…');
+      const sent = await server.post(signed);
+      if (!sent.ok && sent.why === 'offline' && price === 0) {
+        queuePost(signed); // free posts wait on this device until the server is back
+        await receivePosts([signed]);
+        setDraft(() => emptyDraft(draft.kind));
+        setMessage("Saved on this device. It goes out when you're back online.");
+        return true;
+      }
+      if (!sent.ok) {
+        setMessage(whyText(sent));
+        return false;
+      }
+      const added = await receivePosts([signed], stamp ? { [String(signed.id)]: stamp } : {});
+      if (added === 0 && !posts.some((p) => p.id === signed.id)) {
         setMessage('Something was wrong with that post');
         return false;
       }
       setDraft(() => emptyDraft(draft.kind));
-      setMessage(`Posted ✓ · shows for ${LIFETIME_LABEL[signed.kind as PostKind]}`);
-      if (price > 0) paidActions.markBought(); // a purchase keeps the paid account (24-hour rule)
+      setMessage(`Posted ✓ · shows for ${LIFETIME_LABEL[kind]}`);
       return true;
     } finally {
       setBusy(false);
@@ -279,14 +350,32 @@ export const postActions = {
     setMessage('');
   },
 
-  deletePost(id: string) {
-    savePosts(replacePosts((list) => list.filter((p) => p.id !== id)));
+  /** delete a post everywhere (your own, or any post if you're the admin) */
+  async deletePost(id: string) {
+    const a = await server.deletePost(id);
+    if (!a.ok && a.why !== 'not-found') {
+      setMessage(whyText(a));
+      return false;
+    }
+    removePosts(new Set([id]));
+    return true;
   },
 
-  clearAll() {
-    replacePosts(() => []);
-    savePosts([]);
-    setMessage('All posts cleared');
+  /** admin: delete every post on the server */
+  async clearAll() {
+    if (!isAdmin()) return;
+    const a = await server.wipePosts();
+    if (!a.ok) {
+      setMessage(whyText(a));
+      return;
+    }
+    removePosts(new Set(posts.map((p) => p.id)));
+    setMessage(`All posts cleared (${a.deleted ?? 0})`);
+  },
+
+  /** the map moved: sync the map squares on screen (two opposite corners) */
+  setView(a: LatLng, b: LatLng) {
+    want('map', areasOnScreen(a, b));
   },
 
   setDraftAddress(text: string | null) {

@@ -6,8 +6,9 @@ Rules for working on this project. The folder map and how data flows are in
 ## The stack in one line
 
 SolidJS 2 + TypeScript (Vite) for the screens, our own C++ map engine compiled to
-WebAssembly for the map, everything saved in the browser for now. A C server (freak-kit)
-comes later. No Leaflet, MapLibre, Supabase or Next.js. `archive/` holds old versions; never use it.
+WebAssembly for the map, and our own C server (`server/`, built on freak-kit parts + SQLite)
+that keeps the final copy and makes paid things paid. No Leaflet, MapLibre, Supabase or
+Next.js. `archive/` holds old versions; never use it.
 
 ## Where things go
 
@@ -70,12 +71,26 @@ comes later. No Leaflet, MapLibre, Supabase or Next.js. `archive/` holds old ver
 ## Trust rules
 
 - Posts, profile zones and joined profiles are **signed** (Ed25519). Everything that comes in
-  is checked first: `receivePosts()`, `receiveMembers()`, and the zone check in `zones-store.ts`.
-  Keep it that way when the server arrives.
+  is checked first: `receivePosts()`, the set owners in the stores, `receiveMembers()`, and the
+  zone check in `zones-store.ts`. The server checks everything again (`server/app/`).
+- **Paid is server-only.** A paid ad or a ★ PAID profile counts only with a stamp signed by the
+  server (`server/app/paid/README.md`). Never trust a paid flag without its stamp, and never let
+  paid things come from P2P.
+- **Signed texts must match byte for byte** between `src/` and `server/app/`. Changing one means
+  changing both, and `make -C server test` + `node server/tests/e2e.mjs` must pass.
 - Never put a real person's name in code, test data or examples. Use placeholders like `viewer1`.
+
+## Server rules (server/)
+
+- **Every message is listed once in `server/app/protocol.def`.** Run `node server/tools/gen-protocol.mjs`
+  after changing it (or `db/schema.sql`); never edit `app/gen/` or `src/sync/gen/`.
+- One folder per feature, like `src/`. All paid code in `server/app/paid/`, nowhere else.
+- One thread, never blocks: no sleeping, no waiting on the network inside a handler.
+- Keep it cheap: it must run on the $4 droplet (512 MB). No new services without asking.
 
 ## Before handing over
 
 - `npm run typecheck` and `npm run build` must both pass.
+- Changed the server? `npm run server:test` must pass.
 - Open the page and check the browser console: no errors, no Solid warnings.
 - Needs Node.js 22.12 or newer.

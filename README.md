@@ -22,9 +22,15 @@ Needs Node.js 22.12 or newer (`node -v` to check). Before changing code, read `A
 (rules) and `ARCHITECTURE.md` (where everything is).
 
 ```bash
+sudo apt install build-essential libsqlite3-dev zlib1g-dev   # once: for the C server
 npm install
-npm run dev            # http://localhost:3000
+npm run dev            # http://localhost:3000 (starts the C server too)
 ```
+
+`npm run dev` builds and starts the C server (`server/`, port 8787) and the site; posts,
+zones and joined profiles now go through the server, so two browsers see each other live.
+Without the C tools the site still starts, but nothing is shared. Server details, tests and
+deploy steps: `server/README.md`.
 
 On your phone (https is needed for location):
 
@@ -187,15 +193,17 @@ First visit shows the Welcome screen, then a free sign-up (name + photo), a bio 
 
 1. Open the site with `?admin` at the end of the address, e.g. `http://localhost:3000/?admin`.
 2. Open **⚙ Admin** (top-left) and in the **Profile zones** card press **Copy my key**.
-3. Paste it into `ADMIN_KEYS` in `src/app/config.ts` (keep the quotes) and rebuild.
+3. Paste it into `ADMIN_KEYS` in `src/app/config.ts` (keep the quotes) and rebuild, and put
+   it in `server/data/admin-keys` (one key per line) so the server lets you in too.
 
 In `npm run dev`, `?admin` makes you admin for testing without this.
 
 ### Publish zones
 
-Draw and name zones, press **Copy zones file**, paste it into `public/profile-zones.json`,
-and deploy. Zones not signed by an admin key, or edited after signing, are ignored.
-Until the server exists, a joined profile is only visible on the device that joined.
+Draw and name a zone and press **Save**: it goes to the server and everyone sees it right
+away. Zones not signed by an admin key, or edited after signing, are ignored. **Copy zones
+backup** gives you a file for `public/profile-zones.json`, shown only when the server can't
+be reached.
 
 ### Demo profiles (only in `npm run dev`)
 

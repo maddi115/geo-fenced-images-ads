@@ -3,12 +3,14 @@ import { getMyKeys, signText, verifyText } from '../../identity/keys';
 import { username, avatar, bio, isValidFullName } from '../../identity/profile';
 import { MemberSchema, memberSignedText, STAYS, type Member } from './member-types';
 import { isPaid } from '../../paid-user/paid-store';
+import { ownSets, itemsOf } from '../../sync/negentropy';
+import { server, accountStampOk, whyText } from '../../sync/server-api';
 
 // Profiles people added to a zone with "Join zone".
 //
-// Until the server exists, this browser only knows its own joined profile (saved here).
-// receiveMembers() is where profiles from the server will come in later: every one is
-// checked (signature, expiry) the same way as yours.
+// They come from the server (one set per zone: "m:<zone id>"), every one checked (signature,
+// expiry). A ★ paid profile also needs the server's account stamp: without one it is shown
+// as a free profile. This device keeps a copy of its own joined profile for a fast start.
 
 const LOCAL_KEY = 'geofence-studio:members:v2'; // v2: profiles carry the paid flag
 // A joined profile stays until you leave (expiresAt = STAYS). Old profiles from before
@@ -54,7 +56,18 @@ function saveLocal(list: Member[]) {
 }
 
 function replace(list: Member[]) {
-  setMembers(() => list);
+  // change the store in place, profile by profile (the store tracks each profile)
+  const idOf = (m: Member) => `${m.zoneId}:${m.key}`;
+  setMembers((s) => {
+    const next = new Map(list.map((m) => [idOf(m), m]));
+    for (let i = s.length - 1; i >= 0; i--) {
+      const m = next.get(idOf(s[i]));
+      if (!m) s.splice(i, 1);
+      else if (m.sig !== s[i].sig || m.paid !== s[i].paid) Object.assign(s[i], m);
+    }
+    const have = new Set(s.map(idOf));
+    for (const m of list) if (!have.has(idOf(m))) s.push(m);
+  });
   saveLocal(list);
 }
 
@@ -65,9 +78,39 @@ async function init() {
   } catch {
     // broken saved list: start empty
   }
-  replace(merge(await verified(raws)));
+  const me = (await getMyKeys().catch(() => null))?.publicKey;
+  replace(merge((await verified(raws)).filter((m) => m.key === me)));   // only my own: the rest comes from the server
 }
 if (typeof window !== 'undefined') init();
+
+// profiles from the server, zone by zone (checked in order)
+let chain: Promise<void> = Promise.resolve();
+ownSets('m:', {
+  put(set, key, env) {
+    chain = chain.then(async () => {
+      const [m] = await verified([env.item]);
+      if (!m || !itemsOf(set).has(key)) return;
+      // ★ paid only with the server's stamp (the paid flag alone could be faked)
+      const shown = m.paid && !(await accountStampOk(m.key, env.stamp)) ? { ...m, paid: false } : m;
+      replace(merge([...snapshot(members).filter((x) => !(x.key === m.key && x.zoneId === m.zoneId)), shown]));
+    });
+  },
+  del(set, key) {
+    chain = chain.then(() => {
+      const zoneId = set.slice(2);
+      if (snapshot(members).some((m) => m.key === key && m.zoneId === zoneId))
+        replace(snapshot(members).filter((m) => !(m.key === key && m.zoneId === zoneId)));
+    });
+  },
+  // caught up: profiles in this zone the server doesn't have are gone
+  synced(set) {
+    chain = chain.then(() => {
+      const zoneId = set.slice(2), there = itemsOf(set);
+      const list = snapshot(members);
+      if (list.some((m) => m.zoneId === zoneId && !there.has(m.key))) replace(list.filter((m) => m.zoneId !== zoneId || there.has(m.key)));
+    });
+  },
+});
 
 /** joined profiles in a zone right now */
 export function membersIn(zoneId: string, now = Date.now()): Member[] {
@@ -85,12 +128,21 @@ async function signMine(zoneId: string, joinedAt: number, expiresAt: number): Pr
   return { ...unsigned, sig: await signText(memberSignedText(unsigned), keys) };
 }
 
+/** last problem talking to the server (shown by the profile screens that want it) */
+export let lastMemberError = '';
+
+async function sendMine(m: Member): Promise<boolean> {
+  const a = await server.member(m);
+  lastMemberError = whyText(a);
+  return a.ok;
+}
+
 export const memberActions = {
   /** add my profile to a zone (one zone at a time: joining another leaves the old one) */
   async join(zoneId: string): Promise<boolean> {
     try {
-      const now = Date.now();
-      const mine = await signMine(zoneId, now, STAYS);
+      const mine = await signMine(zoneId, Date.now(), STAYS);
+      if (!(await sendMine(mine))) return false;
       replace([...snapshot(members).filter((m) => m.key !== mine.key), mine]);
       return true;
     } catch (e) {
@@ -101,32 +153,34 @@ export const memberActions = {
 
   async leave(zoneId: string) {
     const me = (await getMyKeys()).publicKey;
-    replace(snapshot(members).filter((m) => !(m.key === me && m.zoneId === zoneId)));
+    const a = await server.leave(zoneId);
+    lastMemberError = whyText(a);
+    if (a.ok) replace(snapshot(members).filter((m) => !(m.key === me && m.zoneId === zoneId)));
   },
 
   /** after editing my name, photo or bio (or paid login / logout): re-sign my joined profile */
   async refreshMine() {
     const me = (await getMyKeys()).publicKey;
-    const list = snapshot(members);
-    const old = list.find((m) => m.key === me && m.expiresAt > Date.now());
+    const old = snapshot(members).find((m) => m.key === me && m.expiresAt > Date.now());
     if (!old) return;
     const mine = await signMine(old.zoneId, old.joinedAt, old.expiresAt);
+    if (!(await sendMine(mine))) return;
     // change the fields in place (the store tracks each field)
     setMembers((s) => {
       const m = s.find((x) => x.key === me && x.zoneId === old.zoneId);
       if (m) Object.assign(m, mine);
     });
-    saveLocal(list.map((m) => (m === old ? mine : m)));
+    saveLocal(snapshot(members).filter((m) => m.key === me));
   },
 
-  /** remove everyone's joined profile except one person's (used by the dev demo button) */
+  /** remove everyone's joined profile except one person's from this screen (dev demo button) */
   clearExcept(key: string) {
     replace(snapshot(members).filter((m) => m.key === key));
   },
 
-  /** profiles from elsewhere (the server, later): checked, then merged in */
+  /** profiles from elsewhere (peers, later): checked, then merged in */
   async receiveMembers(raws: unknown[]): Promise<number> {
-    const good = await verified(raws);
+    const good = (await verified(raws)).map((m) => (m.paid ? { ...m, paid: false } : m));   // no stamp: not paid
     if (good.length) replace(merge([...snapshot(members), ...good]));
     return good.length;
   },

@@ -126,12 +126,9 @@ export const AdminZones: Component = () => {
         </Show>
 
         <div class="admin-row">
-          <button class="admin-btn" onClick={() => zoneActions.copyFile()}>Copy zones file</button>
-          <button
-            class="admin-btn"
-            onClick={() => { if (confirm('Throw away changes in this browser and use the published zones?')) zoneActions.resetToFile(); }}
-          >
-            Use published
+          <button class="admin-btn" onClick={() => zoneActions.copyFile()}>Copy zones backup</button>
+          <button class="admin-btn" onClick={() => zoneActions.resetToFile()}>
+            Reload zones
           </button>
         </div>
       </Show>

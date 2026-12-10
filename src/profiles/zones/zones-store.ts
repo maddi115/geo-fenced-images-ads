@@ -4,15 +4,16 @@ import { PROFILE_ZONES } from '../../app/config';
 import { getMyKeys, signText, verifyText } from '../../identity/keys';
 import { ProfileZoneSchema, roundCoords, zoneSignedText, type ProfileZone } from './zone-types';
 import { postActions } from '../../posts/posts-store';
+import { ownSets, want, itemsOf } from '../../sync/negentropy';
+import { serverHello, isOnline } from '../../sync/live';
+import { server, whyText } from '../../sync/server-api';
 
 // Profile zones: everyone sees them, only the admin can change them.
 //
-// Where they come from (until the server exists):
-//   everyone  -> public/profile-zones.json, checked: signed by an admin key
-//   the admin -> their own working copy in this browser. "Copy zones file" puts it on the
-//                clipboard; paste it into public/profile-zones.json and deploy.
+// Where they come from: the server (set "zones"), each one checked: signed by an admin key
+// (ADMIN_KEYS in config.ts, or the admin keys the server names). If the server can't be
+// reached at start, public/profile-zones.json is shown instead.
 
-const LOCAL_KEY = 'geofence-studio:admin-zones:v1';
 export type ZoneDrawMode = 'rect' | 'poly' | null;
 
 /** ?admin in the address: shows the admin setup row (and in `npm run dev`, makes you admin) */
@@ -30,7 +31,7 @@ const [openZone, setOpenZone] = createSignal<{ id: string; from: { x: number; y:
 export { zones, myKey, isAdmin, adminDraw, pendingZone, adminMessage, openZone };
 
 function allowedKeys(me: string): string[] {
-  const keys: string[] = [...PROFILE_ZONES.ADMIN_KEYS];
+  const keys: string[] = [...PROFILE_ZONES.ADMIN_KEYS, ...(serverHello()?.admins ?? [])];
   // local testing only: `npm run dev` + ?admin makes this browser admin. Never in a real build.
   if (import.meta.env.DEV && adminRequested && me) keys.push(me);
   return keys;
@@ -40,13 +41,15 @@ function allowedKeys(me: string): string[] {
 async function verified(raws: unknown, me: string): Promise<ProfileZone[]> {
   if (!Array.isArray(raws)) return [];
   const allowed = allowedKeys(me);
+  // `npm run dev`: the server runs with --dev (every key is admin there), so trust its zones
+  const devServer = import.meta.env.DEV && !!serverHello()?.dev;
   const out: ProfileZone[] = [];
   const seen = new Set<string>();
   for (const raw of raws) {
     const r = ProfileZoneSchema.safeParse(raw);
     if (!r.success) continue;
     const z = r.data;
-    if (seen.has(z.id) || !allowed.includes(z.admin)) continue;
+    if (seen.has(z.id) || (!devServer && !allowed.includes(z.admin))) continue;
     if (!(await verifyText(z.admin, z.sig, zoneSignedText(z)))) continue;
     seen.add(z.id);
     out.push(z);
@@ -63,27 +66,39 @@ async function loadFile(): Promise<unknown> {
   }
 }
 
-function loadLocal(): unknown | null {
-  try {
-    const raw = localStorage.getItem(LOCAL_KEY);
-    return raw ? JSON.parse(raw) : null;
-  } catch {
-    return null;
-  }
-}
-
-function saveLocal(list: ProfileZone[] | null) {
-  try {
-    if (list) localStorage.setItem(LOCAL_KEY, JSON.stringify(list));
-    else localStorage.removeItem(LOCAL_KEY);
-  } catch {
-    // still works until the page closes
-  }
-}
-
 function replaceZones(list: ProfileZone[]) {
-  setZones(() => list);
+  // nothing changed (same zones, same signatures): leave the store alone
+  const now = snapshot(zones);
+  if (now.length === list.length && now.every((z, i) => z.id === list[i].id && z.sig === list[i].sig)) return;
+  // change the store in place, zone by zone (the store tracks each zone)
+  setZones((s) => {
+    const keep = new Map(list.map((z) => [z.id, z]));
+    for (let i = s.length - 1; i >= 0; i--) if (keep.get(s[i].id)?.sig !== s[i].sig) s.splice(i, 1);
+    const have = new Set(s.map((z) => z.id));
+    for (const z of list) if (!have.has(z.id)) s.push(z);
+    s.sort((a, b) => a.createdAt - b.createdAt);
+  });
 }
+
+let fromServer = false;
+let meNow = ''; // (a plain copy: Solid 2 signals show a new value only after the update runs)
+function refreshAdmin() {
+  setIsAdmin(!!meNow && allowedKeys(meNow).includes(meNow));
+}
+
+// zones from the server: checked one by one, then the whole list is rebuilt
+let chain: Promise<void> = Promise.resolve();
+const rebuild = () => {
+  chain = chain.then(async () => {
+    fromServer = true;
+    refreshAdmin();
+    const list = await verified([...itemsOf('zones').values()].map((e) => e.item), meNow);
+    replaceZones(list.sort((a, b) => a.createdAt - b.createdAt));
+    // follow everyone's joined profiles in every zone (zones are few)
+    want('members', list.slice(0, 24).map((z) => `m:${z.id}`));
+  });
+};
+ownSets('zones', { put: rebuild, del: rebuild, synced: rebuild });
 
 async function init() {
   let me = '';
@@ -92,11 +107,15 @@ async function init() {
   } catch {
     // no signing key in this browser: can still see zones signed by the admin
   }
+  meNow = me;
   setMyKey(me);
-  const admin = !!me && allowedKeys(me).includes(me);
-  setIsAdmin(admin);
-  const local = admin ? loadLocal() : null;
-  replaceZones(await verified(local ?? (await loadFile()), me));
+  refreshAdmin();
+  rebuild(); // (zones may have arrived before the key was ready)
+  want('zones', ['zones']);
+  // no server after 3 seconds: show the published file for now
+  setTimeout(async () => {
+    if (!fromServer && !isOnline()) replaceZones(await verified(await loadFile(), me));
+  }, 3000);
 }
 if (typeof window !== 'undefined') init();
 
@@ -131,39 +150,41 @@ export const zoneActions = {
     const clean = name.trim();
     if (!isAdmin() || !coords) return false;
     if (!clean) { setAdminMessage('Give the zone a name'); return false; }
+    let zone: ProfileZone;
     try {
       const keys = await getMyKeys();
       const id = crypto.randomUUID().replaceAll('-', '');
       const unsigned = { id, name: clean.slice(0, PROFILE_ZONES.NAME_MAX), coordinates: coords, createdAt: Date.now(), admin: keys.publicKey };
-      const zone: ProfileZone = { ...unsigned, sig: await signText(zoneSignedText(unsigned), keys) };
-      const next = [...snapshot(zones), zone];
-      saveLocal(next);
-      replaceZones(next);
-      setPendingZone(null);
-      setAdminMessage(`Saved "${zone.name}". Copy the zones file to publish it.`);
-      return true;
+      zone = { ...unsigned, sig: await signText(zoneSignedText(unsigned), keys) };
     } catch (e) {
       console.error(e);
       setAdminMessage("This browser can't sign. Try an up-to-date Chrome, Safari or Firefox.");
       return false;
     }
+    setAdminMessage('Saving…');
+    const a = await server.zone(zone);
+    if (!a.ok) { setAdminMessage(whyText(a)); return false; }
+    replaceZones([...snapshot(zones).filter((z) => z.id !== zone.id), zone]);
+    setPendingZone(null);
+    setAdminMessage(`Saved "${zone.name}" for everyone.`);
+    return true;
   },
 
-  deleteZone(id: string) {
+  async deleteZone(id: string) {
     if (!isAdmin()) return;
-    const next = snapshot(zones).filter((z) => z.id !== id);
-    saveLocal(next);
-    replaceZones(next);
+    const a = await server.deleteZone(id);
+    if (!a.ok) { setAdminMessage(whyText(a)); return; }
+    replaceZones(snapshot(zones).filter((z) => z.id !== id));
     if (openZone()?.id === id) setOpenZone(null);
-    setAdminMessage('Zone deleted. Copy the zones file to publish it.');
+    setAdminMessage('Zone deleted for everyone.');
   },
 
-  /** puts the working copy on the clipboard, ready to paste into public/profile-zones.json */
+  /** a backup of the zones (the file shown when the server can't be reached) */
   async copyFile() {
     const text = JSON.stringify(snapshot(zones), null, 2) + '\n';
     try {
       await navigator.clipboard.writeText(text);
-      setAdminMessage(`Copied. Paste it into public/${PROFILE_ZONES.FILE} and deploy.`);
+      setAdminMessage(`Copied. Paste it into public/${PROFILE_ZONES.FILE} as the offline backup.`);
     } catch {
       console.log(text);
       setAdminMessage('Copy failed; the file was printed in the browser console instead.');
@@ -179,11 +200,11 @@ export const zoneActions = {
     }
   },
 
-  /** throw away this browser's working copy and use the published file again */
+  /** load the zones from the server again */
   async resetToFile() {
-    saveLocal(null);
-    replaceZones(await verified(await loadFile(), myKey()));
-    setAdminMessage('Back to the published zones file');
+    want('zones', []);
+    want('zones', ['zones']);
+    setAdminMessage('Zones reloaded from the server');
   },
 
   open(id: string, from: { x: number; y: number }) {

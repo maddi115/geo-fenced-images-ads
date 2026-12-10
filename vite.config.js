@@ -38,6 +38,10 @@ export default defineConfig({
     port: 3000,
     // allow opening the dev server through a Cloudflare tunnel (https link for your phone)
     allowedHosts: ['.trycloudflare.com'],
+    // the C server (npm run dev starts it): live sync on /ws, like Caddy does in production
+    proxy: {
+      '/ws': { target: 'ws://127.0.0.1:8787', ws: true },
+    },
   },
   build: {
     target: 'esnext',

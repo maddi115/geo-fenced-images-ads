@@ -2,3 +2,11 @@ node_modules
 dist
 .DS_Store
 *.log
+# the server's database, its key and its build (never commit server/data: the key signs paid stamps)
+server/data/
+server/geofence
+server/tests/test_checks
+server/tests/test_paid
+server/tests/test_sync
+server/tests/fuzz/fuzz_messages
+server/tests/fuzz/corpus/

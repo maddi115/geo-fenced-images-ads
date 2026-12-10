@@ -3,7 +3,8 @@
 import { Component, Show, createSignal } from 'solid-js';
 import { PROFILE } from '../app/config';
 import { username, avatar, setName, setAvatarFile, removeAvatar, shortName, avatarColor } from '../identity/profile';
-import { myKey } from '../profiles/zones/zones-store';
+import { myKey, isAdmin } from '../profiles/zones/zones-store';
+import { online } from '../sync/live';
 import { memberActions } from '../profiles/members/members-store';
 import { posts, postActions } from '../posts/posts-store';
 import { PaidLoginButton } from '../paid-user/PaidLogin';
@@ -132,9 +133,9 @@ export const MeMenu: Component = () => {
 
         <hr class="ui-separator" />
         <div class="me-row">
-          <span class="ui-muted">{posts.length} post{posts.length === 1 ? '' : 's'} on the map (this device)</span>
-          <Show when={posts.length > 0}>
-            <button class="link-btn danger" onClick={() => { if (confirm('Delete all saved posts in this browser?')) postActions.clearAll(); }}>
+          <span class="ui-muted">{posts.length} post{posts.length === 1 ? '' : 's'} nearby · <Show when={online()} fallback={<>offline</>}>live</Show></span>
+          <Show when={posts.length > 0 && isAdmin()}>
+            <button class="link-btn danger" onClick={() => { if (confirm('Delete ALL posts for everyone?')) postActions.clearAll(); }}>
               Clear all
             </button>
           </Show>
