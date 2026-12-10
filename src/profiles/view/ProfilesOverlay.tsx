@@ -6,6 +6,7 @@ import { members, myMemberIn } from '../members/members-store';
 import { peopleInZone } from '../people';
 import { AppleWatchGrid } from './AppleWatchGrid';
 import { Pager } from './Pager';
+import { hereNow } from '../../p2p/presence';
 import { ProfileSheet } from './ProfileSheet';
 import type { ClipStage } from './AppleWatchGrid';
 import { clips } from '../clips/clips-store';
@@ -194,7 +195,7 @@ export const ProfilesOverlay: Component = () => {
               </Show>
             </div>
 
-            <Pager page={page()} pages={pages()} count={people().length} onPage={goPage} />
+            <Pager page={page()} pages={pages()} count={people().length} here={hereNow(zone()?.id ?? '', myKey()).length} onPage={goPage} />
 
             <ProfileSheet
               zoneId={zone()?.id ?? ''}

@@ -24,6 +24,9 @@ typedef struct Conn {
     // waiting to go out (the engine's send queue is full)
     OutMsg *out_head, *out_tail;
     size_t out_waiting;
+    // P2P helpers (app/p2p/)
+    char mail_key[44];               // proved "I am this key" with mail_get: new mail comes live
+    int nrooms;
 } Conn;
 
 extern int g_dev;                    // --dev: local testing (any key may act as admin)

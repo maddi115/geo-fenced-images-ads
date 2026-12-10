@@ -20,7 +20,9 @@ geo-fenced-images-ads/
 │   ├── engine.wasm          compiled engine (committed)
 │   └── profile-zones.json   published profile zones (signed by the admin)
 ├── archive/               old versions, not used
-├── scripts/dev.mjs        npm run dev: builds + starts the C server, then the Vite site
+├── scripts/
+│   ├── dev.mjs            npm run dev: builds + starts the C server, the dev relay, then the Vite site
+│   └── dev-relay.mjs      a tiny local Nostr relay for P2P in dev (the real site uses public ones)
 ├── server/                the C server (details: server/README.md)
 │   ├── engine/              freak-kit parts: WebSocket, sandbox (FREAK_KIT_VERSION says which)
 │   ├── vendor/              Monocypher (signatures)
@@ -32,7 +34,8 @@ geo-fenced-images-ads/
 │   │   ├── posts/ zones/ members/ admin/   one folder per feature, like src/
 │   │   ├── paid/              ★ ALL paid stuff: stamps, accounts, ads + takeover, checkout
 │   │   ├── sync/              map squares, catch-up (negentropy), squeezed replies, live push
-│   │   └── p2p/               the server's part of P2P: signed set proofs (more in Phase 4b)
+│   │   └── p2p/               the server's part of P2P: intro.c (rooms, introductions), seed.c (2 sharers
+│   │                          per room), fallback.c (last-resort relay), mailbox.c (offline mail), proof.c
 │   ├── tests/               C tests, end-to-end test, fuzzer
 │   └── deploy/              Caddyfile, geofence.service (the $4 droplet)
 └── src/
@@ -83,8 +86,9 @@ geo-fenced-images-ads/
     │                        MeSheet (the "Upload" popup), SlideSheet (panels that slide up),
     │                        TipDialog, SignUp (free),
     │                        ProfileForm (+ preview video), Face, look.ts, profiles.css
-    ├── identity/          you (free): keys.ts (signing key), profile.ts (name, photo, bio),
-    │                      google.ts (Google sign-in, used by the paid login)
+    ├── identity/          you (free): keys.ts (your account key, made by itself), profile.ts (name, photo, bio),
+    │                      box.ts (sealing chat for one person), backup.ts + SaveAccount.tsx ("Save my account"),
+    │                      ChangePhoto.tsx, google.ts (Google sign-in, used by the paid login)
     ├── paid-user/         paid accounts (separate login, white look):
     │   ├── paid-types.ts    what a paid account looks like
     │   ├── paid-store.ts    sign in (placeholder Google), sign out, 24-hour rule, "bought"
@@ -100,6 +104,17 @@ geo-fenced-images-ads/
     │   ├── server-api.ts    every request + signed texts, paid stamp checks, plain-word errors
     │   ├── outbox.ts        free posts made offline wait here
     │   └── gen/protocol.ts  made from server/app/protocol.def (don't edit)
+    ├── p2p/               phones share with each other first (Phase 4b):
+    │   ├── relays.ts        finding each other on free public Nostr relays (throwaway key per visit)
+    │   ├── rooms.ts         rooms = zone pages + the map square in the middle; who to link with (pages of 13, ring + shortcuts)
+    │   ├── peers.ts         direct links (WebRTC); setup messages sealed; server fallback
+    │   ├── gossip.ts        new posts spread phone to phone (4 hops); handed on to the server
+    │   ├── snapshot.ts      load a set from people first (checked against the server's proof)
+    │   ├── presence.ts      who's on a zone page right now
+    │   ├── messages.ts      chat + pokes: direct → relays → the server's mailbox
+    │   ├── checks.ts        checks on everything from other phones; per-phone limits
+    │   ├── seeding.ts       helping newcomers, kept light (no "Save data", no low battery)
+    │   └── start.ts         starts it (main.tsx)
     ├── shared/            images/ (JPEG XL, resize), work/ (anti-spam puzzle worker), dev-log.ts
     └── dev/               demo-profiles.ts (only in npm run dev)
 ```
@@ -117,6 +132,8 @@ main.tsx → app/App → map/MapScreen
                        └── profiles/view/ProfilesOverlay ← zones-store, members-store, people, posts-store
 everything → identity/ (keys, profile) and shared/ (images, work, dev log)
 posts-store, zones-store, members-store, paid-store → sync/ (the server)
+posts-store, zones-store, social-store, ProfilesOverlay → p2p/ (rooms, gossip, messages, presence)
+p2p/ → sync/ (the server is the backup and the judge) and identity/ (keys, sealing)
 posts-store, members-store, the profile box → paid-user/paid-store (is this person paid?)
 ```
 
@@ -128,6 +145,13 @@ posts-store, members-store, the profile box → paid-user/paid-store (is this pe
   server checks it all again and saves it → everyone watching that map square gets it live →
   `receivePosts()` / the "a:" set owner checks it (paid ads need the stamp) → MapScreen sends
   posts to the C++ engine, which draws them. Offline free posts wait in `sync/outbox.ts`.
+- **P2P:** the map's middle square and an open zone page are rooms (`p2p/rooms.ts`). Phones say
+  "I'm here" on the Nostr relays and to our server, link directly with a few others, and:
+  load sets from each other first (`snapshot.ts`, then the server only says "same"), spread
+  new posts (`gossip.ts`), and send chat/pokes (`messages.ts`). Paid things never come from
+  phones: a paid ad or ★ PAID needs the server's stamp, checked like always.
+- **Chat / poke:** `social-store` → `p2p/messages.ts` seals it for that person → direct link →
+  relays → the server's mailbox (kept 30 days, sent as soon as they connect).
 - **Catching up:** the map tells `posts-store.setView()` what's on screen → `areas.ts` picks
   the map squares → `negentropy.ts` sends 16 fingerprints per square → the server answers
   "same", or only what differs. After a reconnect or sleep it all runs again by itself.
@@ -161,13 +185,13 @@ posts-store, members-store, the profile box → paid-user/paid-store (is this pe
 | Server's database + key | `server/data/` | SQLite file + `server-key` (never commit) |
 | Video clips (preview, check-in) | `profiles/clips/clips-store.ts` | IndexedDB (this device) |
 | Tips (TEST) | `payments/tips-store.ts` | localStorage |
-| Chat, follows, pokes | `profiles/social/social-store.ts` | localStorage (this device) |
+| Chat, pokes | `profiles/social/social-store.ts` | localStorage; sent sealed phone to phone or via the server's mailbox |
+| Follows | `profiles/social/social-store.ts` | this device only (private) |
+| Who's here, links | `p2p/rooms.ts`, `p2p/peers.ts` | memory only |
 | Settings | `app/config.ts` | the code |
 
 ## Coming later
 
-- **Phase 4b, P2P** (`src/p2p/` + `server/app/p2p/`): phones find each other through public
-  Nostr relays, rooms = zone pages, gossip, presence, chat and pokes direct. The server keeps
-  the final copy, seeds, holds mail for offline people, and stays the last resort. Paid stuff
-  never goes P2P.
+- **Clips on R2:** share preview + check-in videos (Cloudflare R2, free egress).
 - **Phase 5, Stripe:** `server/app/paid/checkout.c` + new `webhooks.c` and `tips.c`.
+- **Phase 6, ship:** the $4 droplet (`server/README.md`).

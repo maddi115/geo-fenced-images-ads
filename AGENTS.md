@@ -76,6 +76,10 @@ Next.js. `archive/` holds old versions; never use it.
 - **Paid is server-only.** A paid ad or a ★ PAID profile counts only with a stamp signed by the
   server (`server/app/paid/README.md`). Never trust a paid flag without its stamp, and never let
   paid things come from P2P.
+- **P2P never decides what's true.** Everything from another phone goes through `p2p/checks.ts`
+  and the same store checks as the server's copy. The server's copy wins after a catch-up.
+- **Sealed means sealed.** Chat, pokes and WebRTC setup go through `identity/box.ts`; never send
+  them in the clear over the relays or the server.
 - **Signed texts must match byte for byte** between `src/` and `server/app/`. Changing one means
   changing both, and `make -C server test` + `node server/tests/e2e.mjs` must pass.
 - Never put a real person's name in code, test data or examples. Use placeholders like `viewer1`.

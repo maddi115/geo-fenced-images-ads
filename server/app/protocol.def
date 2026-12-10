@@ -38,3 +38,21 @@ recv del            # live: an item is gone: {set, id}
 recv ok             # your request worked: {rid, ...}
 recv no             # your request was refused: {rid, why}
 recv part           # one piece of a big message: {id, i, n, d}
+
+# ---- P2P helpers (Phase 4b): the server's part of P2P, all in app/p2p/ ---------------------------
+const MAX_ROOMS 4              # rooms one connection can be in (a zone page + the map square)
+const SIGNAL_MAX 8192          # one WebRTC setup message (encrypted), bytes
+const RELAY_MAX 65536          # one message passed on by the server when phones can't link up
+const MAIL_MAX 6000            # one encrypted chat message / poke, letters
+send room_join      # I'm in this room (a zone page / a map square): {room, peer, key, n, at, sig}
+send room_leave     # left a room: {room}
+send signal         # WebRTC setup for one peer, when the public relays don't work: {room, to, data}
+send relay          # last resort: pass this to a peer (or everyone) in the room: {room, to?, data}
+send mail_put       # keep this message for someone (they may be offline): {rid, mail}
+send mail_get       # my messages, and send new ones live: {rid, at, key, sig}
+send mail_ack       # got them, delete: {rid, ids, at, key, sig}
+recv room           # who's in a room: {room, peers: [...], gone: [peer ids]}
+recv seed           # please help share this room (or stop): {room, on}
+recv mail           # messages for you: {items: [...]}
+recv signal         # a WebRTC setup message from a peer: {room, from, data}
+recv relay          # a message passed on from a peer: {room, from, data}

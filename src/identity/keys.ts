@@ -53,6 +53,41 @@ async function loadOrCreate(): Promise<MyKeys> {
   return importKeys(saved.privateKey, saved.publicKey);
 }
 
+/** this account's secret seed (32 bytes), for encrypting chat (identity/box.ts) and the backup */
+export function mySecretSeed(): Uint8Array | null {
+  try {
+    const saved = JSON.parse(localStorage.getItem(KEY_STORAGE) || 'null');
+    const pkcs8 = saved?.privateKey ? fromBase64Url(saved.privateKey) : null;
+    return pkcs8 && pkcs8.length === 48 ? pkcs8.slice(16) : null; // Ed25519 PKCS#8: 16-byte header + seed
+  } catch {
+    return null;
+  }
+}
+
+/** the saved account, as stored (for "Save my account") */
+export function savedAccount(): { privateKey: string; publicKey: string } | null {
+  try {
+    const saved = JSON.parse(localStorage.getItem(KEY_STORAGE) || 'null');
+    return saved?.privateKey && isPublicKey(saved.publicKey) ? { privateKey: saved.privateKey, publicKey: saved.publicKey } : null;
+  } catch {
+    return null;
+  }
+}
+
+/** replace this browser's account with a saved one (checked first). The page reloads after. */
+export async function restoreAccount(privateKey: string, publicKey: string): Promise<boolean> {
+  if (!isPublicKey(publicKey)) return false;
+  try {
+    const k = await importKeys(privateKey, publicKey);
+    const sig = await signText('gfmap-restore-check', k);
+    if (!(await verifyText(publicKey, sig, 'gfmap-restore-check'))) return false; // the two halves don't match
+    localStorage.setItem(KEY_STORAGE, JSON.stringify({ privateKey, publicKey }));
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 let mine: Promise<MyKeys> | null = null;
 export function getMyKeys() {
   if (!mine) mine = loadOrCreate();

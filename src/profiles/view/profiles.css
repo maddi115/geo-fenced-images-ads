@@ -111,6 +111,7 @@
 .aw-pager { flex: none; display: flex; align-items: center; justify-content: center; gap: 4px; padding: 4px 0 8px; }
 .aw-pager-dot { color: #52525b; padding: 0 2px; }
 .aw-pager-count { color: var(--ui-muted-fg); font-size: 12px; font-weight: 500; }
+.aw-pager-here { color: #4ade80; font-size: 12px; font-weight: 500; }
 .aw-pager-number {
   min-width: 28px;
   height: 26px;
@@ -718,3 +719,6 @@ div.list-row:hover { background: transparent; }
 .list-name { font-weight: 600; font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .list-sub { font-size: 12px; color: var(--ui-muted-fg); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .list-time { flex: none; font-size: 11px; color: #71717a; }
+
+/* the free-account line on the Join screen (SignUp.tsx) */
+.signup-account { font-size: 12px; line-height: 1.45; color: var(--ui-muted-fg); background: #18181b; border: 1px solid #27272a; border-radius: 10px; padding: 8px 10px; margin: 4px 0 10px; }

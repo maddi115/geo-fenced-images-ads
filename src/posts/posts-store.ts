@@ -14,10 +14,12 @@ import { getMyKeys } from '../identity/keys';
 import { devLog } from '../shared/dev-log';
 import { isPaid, paidActions } from '../paid-user/paid-store';
 import { isAdmin } from '../profiles/zones/zones-store';
-import { ownSets, want, itemsOf, type Envelope, type Stamp } from '../sync/negentropy';
+import { ownSets, want, holds, type Envelope, type Stamp } from '../sync/negentropy';
 import { areaOf, areasOnScreen } from '../sync/areas';
 import { server, adStampOk, whyText } from '../sync/server-api';
 import { queuePost } from '../sync/outbox';
+import { wantRooms } from '../p2p/rooms';
+import { spread } from '../p2p/gossip';
 
 export interface Draft {
   kind: PostKind;
@@ -83,6 +85,8 @@ async function checked(raw: unknown, stamp: Stamp | undefined): Promise<Post | n
 }
 
 function addPosts(good: Post[]) {
+  const have = new Map(posts.map((p) => [p.id, p.sig]));
+  good = good.filter((p) => have.get(p.id) !== p.sig);   // the same post again (server + peers): nothing to change
   if (!good.length) return;
   trustStats.saved += good.length;
   // a paid ad placed on top of older free pixels deletes them (posts/takeover.ts)
@@ -119,7 +123,7 @@ ownSets('a:', {
   put(set, id, env: Envelope) {
     serverChain = serverChain.then(async () => {
       const p = await checked(env.item, env.stamp);
-      if (!p || !itemsOf(set).has(id)) return;          // bad, or gone again meanwhile
+      if (!p || !holds(set, id)) return;          // bad, or gone again meanwhile
       if (!fromServer.has(id)) fromServer.set(id, new Set());
       fromServer.get(id)!.add(set);
       if (env.stamp) stamps.set(id, env.stamp);
@@ -326,6 +330,8 @@ export const postActions = {
       if (!sent.ok && sent.why === 'offline' && price === 0) {
         queuePost(signed); // free posts wait on this device until the server is back
         await receivePosts([signed]);
+        // and spread phone to phone meanwhile (a phone that can reach the server hands it on)
+        spread(areaOf(signed.at as LatLng), { v: 0, item: signed });
         setDraft(() => emptyDraft(draft.kind));
         setMessage("Saved on this device. It goes out when you're back online.");
         return true;
@@ -380,6 +386,8 @@ export const postActions = {
   /** the map moved: sync the map squares on screen (two opposite corners) */
   setView(a: LatLng, b: LatLng) {
     want('map', areasOnScreen(a, b));
+    // P2P: be in the room of the map square in the middle (people nearby share posts)
+    wantRooms('map', [`area:${areaOf({ lat: (a.lat + b.lat) / 2, lng: (a.lng + b.lng) / 2 })}`]);
   },
 
   setDraftAddress(text: string | null) {

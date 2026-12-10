@@ -6,6 +6,8 @@
 // per signing key: may this key post now? (remembers the last minute for each key)
 int limit_key_allows(const char *key, int64_t now_ms);
 void limit_key_add(const char *key, int64_t now_ms);
+// the same with another limit (up to 32 a minute). Use a prefix for other kinds: "mail:<key>"
+int limit_allows_n(const char *key, int64_t now_ms, int max);
 
 // per connection: a bucket of tokens that refills over time. 1 = this message may go on
 typedef struct { double tokens; int64_t last_ms; } Bucket;

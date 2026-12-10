@@ -23,6 +23,10 @@ export const SignUp: Component<{ zoneId: string; zoneName: string; onDone: () =>
           <>
             <div class="signup-title">Add your profile to {props.zoneName}</div>
             <div class="signup-text">Free. People in this zone will see your photo, name and bio.</div>
+            <div class="signup-account">
+              ✓ A free account was made for you on this device. No email, no password. Your name, photo
+              and posts are signed with it. Keep it safe with <b>Save my account</b> in the Me menu.
+            </div>
             <button class="sheet-btn primary wide" onClick={() => setStep('form')}>Sign up (free)</button>
             <button class="sheet-btn wide" onClick={props.onCancel}>Not now</button>
           </>

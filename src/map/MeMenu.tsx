@@ -8,6 +8,8 @@ import { online } from '../sync/live';
 import { memberActions } from '../profiles/members/members-store';
 import { posts, postActions } from '../posts/posts-store';
 import { PaidLoginButton } from '../paid-user/PaidLogin';
+import { ChangePhoto } from '../identity/ChangePhoto';
+import { SaveAccount } from '../identity/SaveAccount';
 import { Popover } from './Popover';
 import { clips, clipActions } from '../profiles/clips/clips-store';
 import { CLIP_RULES, leftText } from '../profiles/clips/clip-types';
@@ -86,6 +88,7 @@ export const MeMenu: Component = () => {
                 <button class="ui-btn outline sm" onClick={() => { setText(shortName(username()).slice(0, PROFILE.NAME_MAX_LETTERS)); setEditing(true); }}>
                   Edit name
                 </button>
+                <ChangePhoto onChanged={refresh} label={avatar() ? 'Change photo' : 'Add photo'} />
                 <Show when={avatar()}>
                   <button class="ui-btn ghost sm" onClick={() => { removeAvatar(); refresh(); }}>Remove photo</button>
                 </Show>
@@ -124,6 +127,13 @@ export const MeMenu: Component = () => {
         <Show when={recording()}>
           <ClipRecorder kind="preview" onClose={() => setRecording(false)} />
         </Show>
+
+        <hr class="ui-separator" />
+        <div class="me-row me-row-col">
+          <span class="ui-label">Your free account</span>
+          <span class="ui-muted">Made for you on this device: no email, no password.</span>
+          <SaveAccount />
+        </div>
 
         <hr class="ui-separator" />
         <div class="me-row">

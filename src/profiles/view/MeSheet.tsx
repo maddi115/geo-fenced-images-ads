@@ -1,6 +1,6 @@
 // "Upload": slides up when you tap your own profile (your face and name in the box, or the
 // Upload button). Two big choices, Preview video and Check in, then the quieter things:
-// Edit profile, Leave zone, your paid account.
+// Change photo, Edit profile, Leave zone, your paid account.
 
 import { Component, Show } from 'solid-js';
 import { avatar, username } from '../../identity/profile';
@@ -9,6 +9,8 @@ import { PaidLoginButton } from '../../paid-user/PaidLogin';
 import { clips } from '../clips/clips-store';
 import { CLIP_RULES, agoText, leftText, type ClipKind } from '../clips/clip-types';
 import { Face } from './Face';
+import { ChangePhoto } from '../../identity/ChangePhoto';
+import { memberActions } from '../members/members-store';
 import { SlideSheet } from './SlideSheet';
 
 export const MeSheet: Component<{
@@ -64,6 +66,10 @@ export const MeSheet: Component<{
         </div>
 
         <div class="me-sheet-rows">
+          <div class="me-sheet-row static">
+            Your photo
+            <ChangePhoto class="ui-btn outline sm" onChanged={() => { memberActions.refreshMine().catch(() => {}); }} label={avatar() ? 'Change photo' : 'Add photo'} />
+          </div>
           <button class="me-sheet-row" onClick={() => close(props.onEdit)}>Edit profile <span>›</span></button>
           <Show when={props.joined}>
             <button class="me-sheet-row" onClick={() => close(props.onLeave)}>Leave zone <span>›</span></button>

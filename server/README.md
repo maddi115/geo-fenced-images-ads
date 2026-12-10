@@ -22,6 +22,7 @@ Or by itself: `make && ./geofence --dev` (in this folder). `--dev` = every key m
 ```bash
 make test                    # C tests (incl. numbers + text that must match JavaScript exactly)
 make && node tests/e2e.mjs   # the real server, talked to like the app does (39 checks)
+# (make test includes test_p2p: rooms, introductions, seeders, relay, mailbox)
 make check                   # the C tests with AddressSanitizer + UBSan
 make fuzz                    # 60 s of random messages (needs clang + libclang-rt-18-dev)
 ```
@@ -48,21 +49,22 @@ server/
 │   ├── admin/       admin keys, delete any post, reset all, delete a zone
 │   ├── paid/        ★ EVERYTHING PAID — read paid/README.md
 │   ├── sync/        map squares, catch-up (negentropy), squeezed replies, live push
-│   └── p2p/         proof.c: signed "this set had N items with fingerprint F" (Phase 4b adds more)
+│   └── p2p/         the server's part of P2P: intro.c (rooms, introductions), seed.c, fallback.c,
+│                    mailbox.c (offline mail), proof.c (signed set proofs)
 ├── tests/         test_checks.c, test_paid.c, test_sync.c, e2e.mjs, fuzz/, vectors/
 ├── tools/         gen-protocol.mjs
 └── deploy/        Caddyfile, geofence.service
 ```
 
-## What the server does vs. what P2P does (Phase 4b)
+## What the server does vs. what P2P does
 
-| Server (this folder) | P2P (Phase 4b, phones) |
+| Server (this folder) | P2P (phones, `src/p2p/`) |
 |---|---|
 | final copy of everything | finding peers (public Nostr relays) |
 | ALL paid stuff: accounts, checkout, stamps | rooms = zone pages, gossip, presence |
 | catch-up after sleep, signed set proofs | loading posts/zones from peers |
 | mailbox for offline people, last-resort relay | chat + pokes direct first |
-| admin | seeding |
+| admin, picks 2 seeders per room, introductions | seeding, sharing copies |
 
 ## Signed texts (must match the app byte for byte)
 
@@ -75,6 +77,10 @@ server/
 | reset all | admin | `gfmap-wipe-1\n<at>\n<key>` |
 | delete zone | admin | `gfmap-zone-delete-1\n<id>\n<at>\n<key>` |
 | leave | person | `gfmap-leave-1\n<zone id>\n<at>\n<key>` |
+| I'm here (room) | person | `gfmap-peer-1\n<room>\n<peer id>\n<nostr key>\n<at>\n<key>` |
+| chat / poke | sender | `gfmap-mail-1\n<id>\n<from>\n<to>\n<at>\n<sha256 of the sealed box>` |
+| get my mail | person | `gfmap-mail-get-1\n<at>\n<key>` |
+| mail received | person | `gfmap-mail-ack-1\n<ids, commas>\n<at>\n<key>` |
 | set proof | **server** | `gfmap-proof-1\n<set>\n<count>\n<fingerprint>\n<at>` |
 | paid texts | see `app/paid/README.md` | |
 

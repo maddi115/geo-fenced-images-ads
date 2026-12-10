@@ -62,3 +62,17 @@ CREATE TABLE IF NOT EXISTS paid_ads (
   payment TEXT NOT NULL,        -- 'test_...' now; the Stripe payment id in Phase 5
   sig TEXT NOT NULL             -- the server's signature over the stamp text
 ) WITHOUT ROWID;
+
+-- ======================= P2P: the mailbox (app/p2p/mailbox.c) =======================
+-- chat messages and pokes for people who weren't reachable directly. Encrypted on the phone:
+-- the server only sees who, to whom and when. Kept 30 days, at most 500 per person.
+CREATE TABLE IF NOT EXISTS mailbox (
+  id TEXT PRIMARY KEY,
+  to_key TEXT NOT NULL,
+  from_key TEXT NOT NULL,
+  at INTEGER NOT NULL,
+  expires INTEGER NOT NULL,
+  json TEXT NOT NULL
+) WITHOUT ROWID;
+CREATE INDEX IF NOT EXISTS mailbox_to ON mailbox (to_key, at);
+CREATE INDEX IF NOT EXISTS mailbox_expires ON mailbox (expires);

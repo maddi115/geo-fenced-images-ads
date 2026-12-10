@@ -7,6 +7,7 @@ import { postActions } from '../../posts/posts-store';
 import { ownSets, want, itemsOf } from '../../sync/negentropy';
 import { serverHello, isOnline } from '../../sync/live';
 import { server, whyText } from '../../sync/server-api';
+import { wantRooms } from '../../p2p/rooms';
 
 // Profile zones: everyone sees them, only the admin can change them.
 //
@@ -209,9 +210,11 @@ export const zoneActions = {
 
   open(id: string, from: { x: number; y: number }) {
     setOpenZone({ id, from });
+    wantRooms('zone', [`zone:${id}`]); // P2P: this zone page is a room (presence, chat, sharing)
   },
 
   close() {
     setOpenZone(null);
+    wantRooms('zone', []);
   },
 };

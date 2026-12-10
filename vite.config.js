@@ -41,6 +41,8 @@ export default defineConfig({
     // the C server (npm run dev starts it): live sync on /ws, like Caddy does in production
     proxy: {
       '/ws': { target: 'ws://127.0.0.1:8787', ws: true },
+      // the local Nostr relay for P2P (scripts/dev-relay.mjs)
+      '/nostr': { target: 'ws://127.0.0.1:7447', ws: true },
     },
   },
   build: {

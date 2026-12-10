@@ -1,7 +1,8 @@
-// Chat with someone in the zone. Free. Until the server is live, messages stay on this
-// device and say so.
+// Chat with someone in the zone. Free and sealed (only the two of you can read it): sent
+// phone to phone, or kept by the server until they are back (p2p/messages.ts).
 import { Component, For, Show, createEffect, createSignal } from 'solid-js';
 import { Face } from '../view/Face';
+import { username } from '../../identity/profile';
 import { SlideSheet } from '../view/SlideSheet';
 import { chatWith, socialActions, MESSAGE_MAX, type Contact } from './social-store';
 
@@ -21,7 +22,7 @@ export const ChatPanel: Component<{ me: string; with: Contact; paid?: boolean; o
   );
 
   const send = () => {
-    const err = socialActions.send(props.me, props.with, text());
+    const err = socialActions.send(props.me, props.with, text(), username());
     if (err) return setError(err);
     setError('');
     setText('');
@@ -53,7 +54,7 @@ export const ChatPanel: Component<{ me: string; with: Contact; paid?: boolean; o
                 )}
               </For>
               <Show when={list().some((m) => m.from === props.me && !m.delivered)}>
-                <div class="chat-note">Saved on this device. Delivers when the server is live.</div>
+                <div class="chat-note">Sending… (it goes out as soon as they or the server can be reached)</div>
               </Show>
             </Show>
           </div>

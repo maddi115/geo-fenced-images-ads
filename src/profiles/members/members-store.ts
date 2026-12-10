@@ -3,7 +3,7 @@ import { getMyKeys, signText, verifyText } from '../../identity/keys';
 import { username, avatar, bio, isValidFullName } from '../../identity/profile';
 import { MemberSchema, memberSignedText, STAYS, type Member } from './member-types';
 import { isPaid } from '../../paid-user/paid-store';
-import { ownSets, itemsOf } from '../../sync/negentropy';
+import { ownSets, itemsOf, holds } from '../../sync/negentropy';
 import { server, accountStampOk, whyText } from '../../sync/server-api';
 
 // Profiles people added to a zone with "Join zone".
@@ -89,7 +89,7 @@ ownSets('m:', {
   put(set, key, env) {
     chain = chain.then(async () => {
       const [m] = await verified([env.item]);
-      if (!m || !itemsOf(set).has(key)) return;
+      if (!m || !holds(set, key)) return;
       // ★ paid only with the server's stamp (the paid flag alone could be faked)
       const shown = m.paid && !(await accountStampOk(m.key, env.stamp)) ? { ...m, paid: false } : m;
       replace(merge([...snapshot(members).filter((x) => !(x.key === m.key && x.zoneId === m.zoneId)), shown]));

@@ -10,6 +10,10 @@
 #define PROTO_MAX_WATCH 64   // sets one connection can watch at once (map squares + zones + zone profiles)
 #define PROTO_MAX_GET 200   // ids per "get"
 #define PROTO_AREA_ZOOM 12   // the map squares that posts are grouped by (about 8 km across in LA)
+#define PROTO_MAX_ROOMS 4   // rooms one connection can be in (a zone page + the map square)
+#define PROTO_SIGNAL_MAX 8192   // one WebRTC setup message (encrypted), bytes
+#define PROTO_RELAY_MAX 65536   // one message passed on by the server when phones can't link up
+#define PROTO_MAIL_MAX 6000   // one encrypted chat message / poke, letters
 
 // messages from the app
 typedef enum {
@@ -28,6 +32,13 @@ typedef enum {
     MSG_PAID_SIGNIN,   // TEST paid login: {rid, at, key, sig}
     MSG_CHECKOUT,   // TEST purchase of a paid post: {rid, postId, kind, cents, at, key, sig}
     MSG_PART,   // one piece of a big message: {id, i, n, d}
+    MSG_ROOM_JOIN,   // I'm in this room (a zone page / a map square): {room, peer, key, n, at, sig}
+    MSG_ROOM_LEAVE,   // left a room: {room}
+    MSG_SIGNAL,   // WebRTC setup for one peer, when the public relays don't work: {room, to, data}
+    MSG_RELAY,   // last resort: pass this to a peer (or everyone) in the room: {room, to?, data}
+    MSG_MAIL_PUT,   // keep this message for someone (they may be offline): {rid, mail}
+    MSG_MAIL_GET,   // my messages, and send new ones live: {rid, at, key, sig}
+    MSG_MAIL_ACK,   // got them, delete: {rid, ids, at, key, sig}
 } MsgType;
 
 static inline MsgType msg_type(const char *t) {
@@ -46,5 +57,12 @@ static inline MsgType msg_type(const char *t) {
     if (!strcmp(t, "paid_signin")) return MSG_PAID_SIGNIN;
     if (!strcmp(t, "checkout")) return MSG_CHECKOUT;
     if (!strcmp(t, "part")) return MSG_PART;
+    if (!strcmp(t, "room_join")) return MSG_ROOM_JOIN;
+    if (!strcmp(t, "room_leave")) return MSG_ROOM_LEAVE;
+    if (!strcmp(t, "signal")) return MSG_SIGNAL;
+    if (!strcmp(t, "relay")) return MSG_RELAY;
+    if (!strcmp(t, "mail_put")) return MSG_MAIL_PUT;
+    if (!strcmp(t, "mail_get")) return MSG_MAIL_GET;
+    if (!strcmp(t, "mail_ack")) return MSG_MAIL_ACK;
     return MSG_UNKNOWN;
 }

@@ -25,7 +25,7 @@ gen:
 dev: geofence
 	./geofence --dev
 
-TESTS = tests/test_checks tests/test_paid tests/test_sync
+TESTS = tests/test_checks tests/test_paid tests/test_sync tests/test_p2p
 tests/%: tests/%.c tests/helpers.h tests/server_stub.c $(SRC) $(HDR)
 	$(CC) $(CFLAGS) -DSRCDIR='"$(CURDIR)"' -include app/sandbox_extra.h -o $@ $< tests/server_stub.c $(SRC) $(LIBS)
 

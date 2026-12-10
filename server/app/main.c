@@ -28,6 +28,7 @@
 #include "db/db.h"
 #include "members/members.h"
 #include "paid/accounts.h"
+#include "p2p/p2p.h"
 #include "paid/checkout.h"
 #include "posts/posts.h"
 #include "server.h"
@@ -150,6 +151,13 @@ static void handle(Conn *c, const char *text, size_t n, int from_parts) {
     case MSG_LEAVE: on_leave(c, m); break;
     case MSG_PAID_SIGNIN: on_paid_signin(c, m); break;
     case MSG_CHECKOUT: on_checkout(c, m); break;
+    case MSG_ROOM_JOIN: on_room_join(c, m); break;
+    case MSG_ROOM_LEAVE: on_room_leave(c, m); break;
+    case MSG_SIGNAL: on_signal(c, m); break;
+    case MSG_RELAY: on_relay(c, m); break;
+    case MSG_MAIL_PUT: on_mail_put(c, m); break;
+    case MSG_MAIL_GET: on_mail_get(c, m); break;
+    case MSG_MAIL_ACK: on_mail_ack(c, m); break;
     case MSG_UNKNOWN: {
         int64_t rid = 0;
         json_int(m, "rid", &rid);
@@ -170,6 +178,7 @@ static void on_text(WsConn *w, char *msg, size_t n) {
 
 // ----------------------------------------------------------------------------------- connections
 static void conn_close(Conn *c) {
+    p2p_conn_closed(c);
     epoll_ctl(epfd, EPOLL_CTL_DEL, c->ws.fd, NULL);
     close(c->ws.fd);
     while (c->out_head) { OutMsg *m = c->out_head; c->out_head = m->next; free(m); }
@@ -237,10 +246,11 @@ static void expire_all(void) {
     db_begin();
     db_each_expired(now, expire_one, NULL);
     paid_accounts_tidy(now);
+    p2p_tidy(now);
     db_commit();
 }
 
-static void on_signal(int s) { (void)s; stopping = 1; }
+static void on_stop(int s) { (void)s; stopping = 1; }
 
 int main(int argc, char **argv) {
     int port = CFG_PORT, sandbox = 1;
@@ -252,8 +262,8 @@ int main(int argc, char **argv) {
     }
     setvbuf(stdout, NULL, _IOLBF, 0);
     signal(SIGPIPE, SIG_IGN);
-    signal(SIGINT, on_signal);
-    signal(SIGTERM, on_signal);
+    signal(SIGINT, on_stop);
+    signal(SIGTERM, on_stop);
     mkdir(CFG_DATA_DIR, 0700);
     if (!server_key_load(CFG_DATA_DIR "/server-key")) { fprintf(stderr, "can't make or read %s/server-key\n", CFG_DATA_DIR); return 1; }
     admin_load(CFG_DATA_DIR "/admin-keys");

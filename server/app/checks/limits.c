@@ -6,7 +6,8 @@
 #include "../config.h"
 
 #define SLOTS 4096
-typedef struct { char key[44]; int64_t times[CFG_POSTS_PER_MINUTE]; int n; } KeySlot;
+#define MAX_PER_MINUTE 32   // the biggest limit any caller uses
+typedef struct { char key[56]; int64_t times[MAX_PER_MINUTE]; int n; } KeySlot;
 static KeySlot slots[SLOTS];
 
 static unsigned slot_of(const char *key) {
@@ -27,13 +28,14 @@ static KeySlot *find(const char *key, int64_t now) {
     return s;
 }
 
-int limit_key_allows(const char *key, int64_t now) {
+int limit_allows_n(const char *key, int64_t now, int max) {
     KeySlot *s = find(key, now);
     if (!s) return 0;
     int recent = 0;
     for (int i = 0; i < s->n; i++) if (now - s->times[i] < 60000) recent++;
-    return recent < CFG_POSTS_PER_MINUTE;
+    return recent < max && recent < MAX_PER_MINUTE;
 }
+int limit_key_allows(const char *key, int64_t now) { return limit_allows_n(key, now, CFG_POSTS_PER_MINUTE); }
 
 void limit_key_add(const char *key, int64_t now) {
     KeySlot *s = find(key, now);
@@ -41,7 +43,7 @@ void limit_key_add(const char *key, int64_t now) {
     int keep = 0;                                     // drop times older than a minute
     for (int i = 0; i < s->n; i++) if (now - s->times[i] < 60000) s->times[keep++] = s->times[i];
     s->n = keep;
-    if (s->n < CFG_POSTS_PER_MINUTE) s->times[s->n++] = now;
+    if (s->n < MAX_PER_MINUTE) s->times[s->n++] = now;
 }
 
 int bucket_take(Bucket *b, int64_t now, double per_second, double burst, double cost) {

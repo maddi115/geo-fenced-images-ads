@@ -7,6 +7,7 @@
 #include "../helpers.h"
 #include "../../app/admin/admin.h"
 #include "../../app/members/members.h"
+#include "../../app/p2p/p2p.h"
 #include "../../app/paid/accounts.h"
 #include "../../app/paid/checkout.h"
 #include "../../app/posts/posts.h"
@@ -16,6 +17,7 @@
 
 static void (*const handlers[])(Conn *, const Json *) = {
     on_post, on_zone, on_member, on_leave, on_delete, on_wipe, on_zone_delete, on_paid_signin, on_checkout, on_sync, on_get, on_watch,
+    on_room_join, on_room_leave, on_signal, on_relay, on_mail_put, on_mail_get, on_mail_ack,
 };
 
 int LLVMFuzzerTestOneInput(const uint8_t *data, size_t size) {
@@ -36,6 +38,7 @@ int LLVMFuzzerTestOneInput(const uint8_t *data, size_t size) {
         c.ws.fd = -1;
         c.hello = 1;
         handlers[data[0] % (sizeof handlers / sizeof *handlers)](&c, j);
+        p2p_conn_closed(&c);              // (leave any room it joined: c lives on the stack)
         while (c.out_head) { OutMsg *m = c.out_head; c.out_head = m->next; free(m); }
         json_free(j);
     }

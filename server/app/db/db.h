@@ -41,3 +41,9 @@ void db_paid_accounts_drop_expired(int64_t now);
 typedef struct { char kind[8]; int64_t cents, at; char buyer[48]; int test; char payment[64]; char sig[90]; } PaidAdRow;
 int db_paid_ad_get(const char *post_id, PaidAdRow *out);
 void db_paid_ad_put(const char *post_id, const PaidAdRow *a);
+
+// ---- the P2P mailbox (used only by app/p2p/mailbox.c) ---------------------------------------------
+int db_mail_put(const char *id, const char *to, const char *from, int64_t at, int64_t expires, const char *json);   // 1 = new
+void db_mail_each(const char *to, void (*cb)(void *ctx, const char *json), void *ctx);   // oldest first, up to 500
+int db_mail_del(const char *id, const char *to);
+void db_mail_expire(int64_t now);

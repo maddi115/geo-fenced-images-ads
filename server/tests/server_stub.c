@@ -10,7 +10,7 @@
 int g_dev = 1;
 char t_last_reply[4096];
 int64_t t_now;
-static Conn *none[1];
+Conn *t_conns[16];   // tests put their connections here (for live pushes)
 
 int64_t now_ms(void) {
     if (t_now) return t_now;
@@ -18,7 +18,7 @@ int64_t now_ms(void) {
     clock_gettime(CLOCK_REALTIME, &t);
     return (int64_t)t.tv_sec * 1000 + t.tv_nsec / 1000000;
 }
-Conn **conns_all(int *count) { *count = 0; return none; }
+Conn **conns_all(int *count) { *count = 16; return t_conns; }
 int signed_fresh(int64_t at, const char *key, const char *sig, const char *text, size_t n) {
     int64_t d = at - now_ms();
     if (d > CFG_SIGNED_AT_WINDOW_MS || d < -CFG_SIGNED_AT_WINDOW_MS) return 0;

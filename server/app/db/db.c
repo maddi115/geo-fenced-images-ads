@@ -13,7 +13,8 @@ static sqlite3 *g;
 enum {
     S_VERSION, S_PUT, S_GET, S_META, S_DEL, S_COUNT, S_IN_SET, S_SETS_OF, S_BY_KIND, S_BY_AUTHOR, S_EXPIRED, S_LIKE,
     S_DELETED_ADD, S_DELETED_HAS, S_DELETED_CLEAN, S_KT_GET, S_KT_SET,
-    S_ACC_GET, S_ACC_PUT, S_ACC_DROP, S_AD_GET, S_AD_PUT, S_COUNT_ALL
+    S_ACC_GET, S_ACC_PUT, S_ACC_DROP, S_AD_GET, S_AD_PUT,
+    S_MAIL_PUT, S_MAIL_LIST, S_MAIL_DEL, S_MAIL_COUNT, S_MAIL_TRIM, S_MAIL_EXPIRE, S_COUNT_ALL
 };
 static const char *SQL[S_COUNT_ALL] = {
     [S_VERSION] = "UPDATE meta SET val = val + 1 WHERE k = 'version' RETURNING val",
@@ -38,6 +39,12 @@ static const char *SQL[S_COUNT_ALL] = {
     [S_ACC_DROP] = "DELETE FROM paid_accounts WHERE until <= ?",
     [S_AD_GET] = "SELECT kind, cents, at, buyer, test, payment, sig FROM paid_ads WHERE post_id = ?",
     [S_AD_PUT] = "INSERT OR REPLACE INTO paid_ads (post_id, kind, cents, at, buyer, test, payment, sig) VALUES (?,?,?,?,?,?,?,?)",
+    [S_MAIL_PUT] = "INSERT OR IGNORE INTO mailbox (id, to_key, from_key, at, expires, json) VALUES (?,?,?,?,?,?)",
+    [S_MAIL_LIST] = "SELECT json FROM mailbox WHERE to_key = ? ORDER BY at LIMIT 500",
+    [S_MAIL_DEL] = "DELETE FROM mailbox WHERE id = ? AND to_key = ?",
+    [S_MAIL_COUNT] = "SELECT count(*) FROM mailbox WHERE to_key = ?",
+    [S_MAIL_TRIM] = "DELETE FROM mailbox WHERE id IN (SELECT id FROM mailbox WHERE to_key = ? ORDER BY at LIMIT ?)",
+    [S_MAIL_EXPIRE] = "DELETE FROM mailbox WHERE expires <= ?",
 };
 static sqlite3_stmt *st[S_COUNT_ALL];
 
@@ -227,3 +234,25 @@ void db_paid_ad_put(const char *post_id, const PaidAdRow *a) {
     text(s, 5, a->buyer); num(s, 6, a->test); text(s, 7, a->payment); text(s, 8, a->sig);
     run(s);
 }
+
+// ---------------------------------------------------------------- the P2P mailbox
+int db_mail_put(const char *id, const char *to, const char *from, int64_t at, int64_t expires, const char *json) {
+    sqlite3_stmt *s = prep(S_MAIL_COUNT); text(s, 1, to);
+    int64_t n = sqlite3_step(s) == SQLITE_ROW ? sqlite3_column_int64(s, 0) : 0;
+    sqlite3_reset(s);
+    if (n >= 500) { s = prep(S_MAIL_TRIM); text(s, 1, to); num(s, 2, n - 499); run(s); }   // keep the newest 500
+    s = prep(S_MAIL_PUT);
+    text(s, 1, id); text(s, 2, to); text(s, 3, from); num(s, 4, at); num(s, 5, expires); text(s, 6, json);
+    run(s);
+    return sqlite3_changes(g) > 0;
+}
+void db_mail_each(const char *to, void (*cb)(void *ctx, const char *json), void *ctx) {
+    sqlite3_stmt *s = prep(S_MAIL_LIST); text(s, 1, to);
+    while (sqlite3_step(s) == SQLITE_ROW) cb(ctx, (const char *)sqlite3_column_text(s, 0));
+    sqlite3_reset(s);
+}
+int db_mail_del(const char *id, const char *to) {
+    sqlite3_stmt *s = prep(S_MAIL_DEL); text(s, 1, id); text(s, 2, to); run(s);
+    return sqlite3_changes(g) > 0;
+}
+void db_mail_expire(int64_t now) { sqlite3_stmt *s = prep(S_MAIL_EXPIRE); num(s, 1, now); run(s); }

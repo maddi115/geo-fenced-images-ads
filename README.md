@@ -27,8 +27,10 @@ npm install
 npm run dev            # http://localhost:3000 (starts the C server too)
 ```
 
-`npm run dev` builds and starts the C server (`server/`, port 8787) and the site; posts,
-zones and joined profiles now go through the server, so two browsers see each other live.
+`npm run dev` builds and starts the C server (`server/`, port 8787), a small local Nostr relay
+for P2P (`scripts/dev-relay.mjs`) and the site. Posts, zones, joined profiles, chat and pokes
+are shared: phone to phone first (`src/p2p/`), the server keeps the final copy. Open a normal
+and an incognito window to be two people.
 Without the C tools the site still starts, but nothing is shared. Server details, tests and
 deploy steps: `server/README.md`.
 

@@ -118,6 +118,21 @@ export const SERVER = {
   MAX_MAP_AREAS: 24, // map squares synced at once (the ones nearest the middle of the screen)
 } as const;
 
+// P2P (Phase 4b): phones share with each other first, the server is the backup.
+// RELAYS: free public Nostr relays, only used to find each other (the messages are sealed).
+// In `npm run dev` a small local relay is used instead (scripts/dev-relay.mjs, via Vite's /nostr).
+export const P2P = {
+  ENABLED: true,
+  RELAYS: import.meta.env.DEV ? ['/nostr'] : ['wss://relay.damus.io', 'wss://nos.lol', 'wss://relay.primal.net'],
+  STUN: ['stun:stun.l.google.com:19302', 'stun:stun1.l.google.com:19302'], // free; no paid TURN
+  PAGE_SIZE: 13,          // a room is a zone page: up to 13 people linked in a ring
+  MAX_LINKS: 4,           // direct links per phone (ring both ways + 2 shortcuts)
+  ANNOUNCE_MS: 25_000,    // "I'm here" this often
+  GONE_AFTER_MS: 70_000,  // not heard from in this long = gone
+  MAX_HOPS: 4,            // how far a new post spreads phone to phone
+  SNAPSHOT_WAIT_MS: 1_500, // ask people for a set this long before asking the server
+} as const;
+
 // "Sign up with Google": paste your OAuth Client ID here (Google Cloud Console ->
 // APIs & Services -> Credentials -> OAuth client ID -> Web application). Free.
 // Empty = the Google button is hidden and people sign up with a name + photo.

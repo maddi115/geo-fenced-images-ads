@@ -21,6 +21,10 @@ export const server = {
   wipePosts: async () => ask({ t: 'wipe', ...(await signed('gfmap-wipe-1')) }),
   deleteZone: async (id: string) => ask({ t: 'zone_delete', id, ...(await signed('gfmap-zone-delete-1', id)) }),
   leave: async (zoneId: string) => ask({ t: 'leave', zoneId, ...(await signed('gfmap-leave-1', zoneId)) }),
+  // ----- P2P helpers: the mailbox for people we can't reach directly (server/app/p2p/mailbox.c)
+  mailPut: (mail: Record<string, unknown>) => ask({ t: 'mail_put', mail }),
+  mailGet: async () => ask({ t: 'mail_get', ...(await signed('gfmap-mail-get-1')) }),
+  mailAck: async (ids: string[]) => ask({ t: 'mail_ack', ids, ...(await signed('gfmap-mail-ack-1', ids.join(','))) }),
   // ----- paid: only the server can make something paid (server/app/paid/README.md)
   paidSignIn: async () => ask({ t: 'paid_signin', ...(await signed('gfmap-paid-signin-1')) }),
   checkout: async (postId: string, kind: 'icon' | 'zone', cents: number) =>

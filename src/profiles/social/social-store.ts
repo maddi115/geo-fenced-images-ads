@@ -1,9 +1,13 @@
 // Chat, Follow and Poke between people in profile zones. All free.
-// Until the server exists (Phase 4a) everything stays on this device: messages you send are
-// marked "delivers when the server is live", and nobody else sees your follows or pokes yet.
+// Chat messages and pokes are sealed and sent phone to phone, or kept by the server until the
+// other person is back (p2p/messages.ts). Follows stay on this device: they're private.
+// A message is "delivered" once it reached them or the server's mailbox.
 
 import { createSignal } from 'solid-js';
 import { z } from 'zod';
+import { onMail, sendMail } from '../../p2p/messages';
+import { onConnected } from '../../sync/live';
+import { getMyKeys } from '../../identity/keys';
 
 const MessageSchema = z.object({
   id: z.string(),
@@ -78,6 +82,37 @@ export function unansweredPoke(me: string): Poke | null {
   return mine.find((p) => !myPokeTo(me, p.from) || myPokeTo(me, p.from)!.at < p.at) ?? null;
 }
 
+// ---------------------------------------------------------------- sending + receiving
+const newId = () => Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) => b.toString(16).padStart(2, '0')).join('');
+let myNameNow = '';
+async function deliver(m: Message, myName: string) {
+  if (myName) myNameNow = myName;
+  const id = m.id.replaceAll('-', '');           // (older messages had dashes in their id)
+  if (!(await sendMail(m.to, { k: 'chat', text: m.text, name: myNameNow }, id).catch(() => false))) return;
+  const next = messages().map((x) => (x.id === m.id ? { ...x, delivered: true } : x));
+  setMessages(next);
+  keep(KEY.messages, next);
+}
+// not delivered yet: try again after every (re)connect
+if (typeof window !== 'undefined')
+  onConnected(() => { setTimeout(() => { for (const m of messages()) if (!m.delivered && /^[0-9a-f-]{32,36}$/.test(m.id)) void deliver(m, ''); }, 1500); });
+
+onMail(({ id, from, at, payload }) => {
+  remember({ key: from, name: payload.name.slice(0, 24) || 'Someone', avatar: contacts()[from]?.avatar ?? null });
+  void (async () => {
+    const to = (await getMyKeys()).publicKey;
+    if (payload.k === 'poke') {
+      const next = [...pokes(), { from, to, at, name: payload.name.slice(0, 24) }];
+      setPokes(next);
+      keep(KEY.pokes, next);
+    } else if (!messages().some((m) => m.id === id)) {
+      const next = [...messages(), { id, from, to, text: String(payload.text).slice(0, MESSAGE_MAX), at, delivered: true }];
+      setMessages(next);
+      keep(KEY.messages, next);
+    }
+  })();
+});
+
 // ---------------------------------------------------------------- doing
 export const socialActions = {
   follow(c: Contact) {
@@ -97,15 +132,18 @@ export const socialActions = {
     const next = [...pokes(), { from: me, to: to.key, at: Date.now(), name: myName }];
     setPokes(next);
     keep(KEY.pokes, next);
+    void sendMail(to.key, { k: 'poke', name: myName }).catch(() => {});
   },
-  send(me: string, to: Contact, text: string): string | null {
+  send(me: string, to: Contact, text: string, myName = ''): string | null {
     const t = text.trim();
     if (!t) return null;
     if (t.length > MESSAGE_MAX) return `Keep it under ${MESSAGE_MAX} letters`;
     remember(to);
-    const next = [...messages(), { id: crypto.randomUUID(), from: me, to: to.key, text: t, at: Date.now(), delivered: false }];
+    const msg = { id: newId(), from: me, to: to.key, text: t, at: Date.now(), delivered: false };
+    const next = [...messages(), msg];
     setMessages(next);
     keep(KEY.messages, next);
+    void deliver(msg, myName);
     return null;
   },
   /** dev helper: pretend someone poked me (to see the "poked you" notice) */

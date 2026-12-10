@@ -8,5 +8,6 @@ server/geofence
 server/tests/test_checks
 server/tests/test_paid
 server/tests/test_sync
+server/tests/test_p2p
 server/tests/fuzz/fuzz_messages
 server/tests/fuzz/corpus/

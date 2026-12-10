@@ -68,3 +68,53 @@ __attribute__((unused)) static const char *t_call(void (*fn)(Conn *, const Json 
     json_free(m);
     return t_last_reply;
 }
+
+// a connection with a real socket pair, so what the server sends can be read back
+#include <sys/socket.h>
+extern Conn *t_conns[16];
+typedef struct { Conn *c; int other; } TConn;
+__attribute__((unused)) static TConn t_conn(void) {
+    int sv[2];
+    if (socketpair(AF_UNIX, SOCK_STREAM, 0, sv)) { perror("socketpair"); exit(1); }
+    Conn *c = calloc(1, sizeof *c);
+    c->ws.fd = sv[0];
+    c->ws.open = c->ws.upgraded = c->hello = 1;
+    for (int i = 0; i < 16; i++) if (!t_conns[i]) { t_conns[i] = c; break; }
+    TConn t = {c, sv[1]};
+    return t;
+}
+// everything the server sent since last time, as text messages joined by '\n'
+__attribute__((unused)) static const char *t_read(TConn *t) {
+    static char out[65536];
+    static uint8_t raw[65536];
+    size_t got = 0;
+    for (;;) {
+        ssize_t r = recv(t->other, raw + got, sizeof raw - got, MSG_DONTWAIT);
+        if (r <= 0) break;
+        got += (size_t)r;
+    }
+    size_t o = 0, i = 0;
+    out[0] = 0;
+    while (i + 2 <= got) {
+        size_t len = raw[i + 1] & 0x7F, h = 2;
+        if (len == 126) { len = (size_t)raw[i + 2] << 8 | raw[i + 3]; h = 4; }
+        if (i + h + len > got || o + len + 2 > sizeof out) break;
+        memcpy(out + o, raw + i + h, len);
+        o += len;
+        out[o++] = '\n';
+        i += h + len;
+    }
+    out[o] = 0;
+    return out;
+}
+__attribute__((unused)) static void t_drop(TConn *t) {
+    for (int i = 0; i < 16; i++) if (t_conns[i] == t->c) t_conns[i] = NULL;
+}
+// run a handler for one connection
+__attribute__((unused)) static void t_on(TConn *t, void (*fn)(Conn *, const Json *), const char *json) {
+    Json *m = json_parse(json, strlen(json));
+    if (!m) { printf("  (bad test json: %s)\n", json); return; }
+    t_last_reply[0] = 0;
+    fn(t->c, m);
+    json_free(m);
+}
