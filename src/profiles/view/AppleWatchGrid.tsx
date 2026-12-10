@@ -3,7 +3,8 @@
 //   * scroll down with the mouse wheel, trackpad or a finger; it glides and stops at the ends
 //   * drag left / right (up to 160 px) to look at the side faces; it stays there
 //   * pull past the bottom and hold = next page; past the top and hold = previous page
-//   * paid users get a white ring; a check-in today gets a green ring
+//   * paid users get a white ring; a check-in today gets a neon orange-red-pink ring;
+//     people you follow get a small white mark
 //   * the selected face plays that person's preview video (or their check-in, on request)
 //   * faces grow near the top focus spot (original shrink rule, gentler); that face is selected
 //   * tap a face to select it and scroll it up to the focus spot
@@ -28,10 +29,11 @@ const SIDE_LIMIT = 160;
 const TOP_ROOM = 34;
 // pull-and-hold to change page
 const PULL_PX = 70;        // pull this far past the end...
-const HOLD_MS = 650;       // ...and hold this long
-const WHEEL_PULL = 700;    // mouse wheel: keep scrolling this much past the end
+const HOLD_MS = 325;       // ...and hold this long
+const WHEEL_PULL = 350;    // mouse wheel: keep scrolling this much past the end
 const SELECT_RING = '#3f3f46'; // selected face: a dark, quiet ring
-const CHECKIN_RING = '#34d399'; // checked in today
+// checked in today: a neon gradient, orange -> red -> pink
+const CHECKIN_COLORS = ['#ff9f1c', '#ff3b30', '#ff2d95', '#ff9f1c'];
 
 type Pt = { x: number; y: number };
 
@@ -62,6 +64,10 @@ export const AppleWatchGrid: Component<{
   clips: Record<string, ProfileClips>;
   /** bumps when someone asks to watch the selected person's check-in */
   checkinRequest: number;
+  /** people I follow (a small mark on their face) */
+  following: string[];
+  /** select this face and bring it up (from the Following / Messages lists) */
+  jumpTo: { key: string; n: number } | null;
   onSelect: (key: string | null) => void;
   onPage: (page: number) => void;
 }> = (props) => {
@@ -83,6 +89,7 @@ export const AppleWatchGrid: Component<{
   let arriveAtEnd = false;            // went back a page by pulling: start at its bottom
   let pages = 1;
   let clipsNow: Record<string, ProfileClips> = {};
+  let followingNow = new Set<string>();
   // the selected face's video (preview loops; a check-in plays once)
   const video = document.createElement('video');
   video.muted = true;
@@ -213,21 +220,37 @@ export const AppleWatchGrid: Component<{
         ctx.stroke();
       }
       if (clipsNow[c.person.key]?.checkin) {
-        // checked in today (31 hours): a green ring, like a story
-        ctx.strokeStyle = CHECKIN_RING;
-        ctx.lineWidth = 3;
+        // checked in today (31 hours): a neon orange-red-pink ring with a soft glow
+        const g = ctx.createConicGradient(-Math.PI / 2, 0, 0);
+        CHECKIN_COLORS.forEach((col, i) => g.addColorStop(i / (CHECKIN_COLORS.length - 1), col));
+        ctx.save();
+        ctx.strokeStyle = g;
+        ctx.lineWidth = 3.5;
+        ctx.shadowColor = 'rgba(255, 45, 149, 0.75)';
+        ctx.shadowBlur = 14;
         ctx.beginPath();
         ctx.arc(0, 0, RADIUS + 9, 0, Math.PI * 2);
         ctx.stroke();
+        ctx.restore();
       }
-      if (c.person.key === me) {
-        // "you" dot
-        ctx.fillStyle = '#4ade80';
+      if (c.person.key !== me && followingNow.has(c.person.key)) {
+        // someone I follow: a small white check at the bottom right
+        const r = 10, x = RADIUS * 0.72, y = RADIUS * 0.72;
+        ctx.fillStyle = '#fafafa';
         ctx.strokeStyle = '#000';
-        ctx.lineWidth = 5;
+        ctx.lineWidth = 4;
         ctx.beginPath();
-        ctx.arc(RADIUS * 0.7, RADIUS * 0.7, 11, 0, Math.PI * 2);
+        ctx.arc(x, y, r, 0, Math.PI * 2);
+        ctx.stroke();
         ctx.fill();
+        ctx.strokeStyle = '#09090b';
+        ctx.lineWidth = 2.4;
+        ctx.lineCap = 'round';
+        ctx.lineJoin = 'round';
+        ctx.beginPath();
+        ctx.moveTo(x - 4.2, y + 0.2);
+        ctx.lineTo(x - 1.2, y + 3.2);
+        ctx.lineTo(x + 4.4, y - 3);
         ctx.stroke();
       }
       ctx.restore();
@@ -392,6 +415,24 @@ export const AppleWatchGrid: Component<{
     (c) => { clipsNow = c; videoFor = ''; if (ctx) draw(false); },
   );
   // "Watch check-in": play the selected person's check-in once
+  createEffect(
+    () => props.following,
+    (list) => { followingNow = new Set(list); if (ctx) draw(false); },
+  );
+  // jump to someone picked in a list: select them and bring them up
+  let lastJump = 0;
+  createEffect(
+    () => props.jumpTo,
+    (j) => {
+      if (!j || j.n === lastJump) return;
+      lastJump = j.n;
+      const c = circles.find((x) => x.person.key === j.key);
+      if (!c || !ctx) return;
+      pinned = c.person.key;
+      draw();
+      scrollTo(c.y, SCROLL_TO_MS, -c.x);
+    },
+  );
   let lastRequest = 0;
   createEffect(
     () => props.checkinRequest,

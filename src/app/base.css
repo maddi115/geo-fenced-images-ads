@@ -107,3 +107,6 @@ textarea.ui-input { resize: none; }
 }
 .link-btn:hover { color: var(--ui-fg); }
 .link-btn.danger { color: #f87171; }
+
+/* every control uses Inter too (browsers give buttons and inputs their own font) */
+button, input, textarea, select { font-family: inherit; }

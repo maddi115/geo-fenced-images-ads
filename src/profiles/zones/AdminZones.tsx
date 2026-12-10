@@ -4,8 +4,9 @@ import {
 } from './zones-store';
 import { PROFILE_ZONES } from '../../app/config';
 import { markSignedUp } from '../../identity/profile';
-import { memberActions } from '../members/members-store';
+import { memberActions, members } from '../members/members-store';
 import { tipActions } from '../../payments/tips-store';
+import { socialActions } from '../social/social-store';
 import './admin-zones.css';
 
 // Admin only: draw, name and delete profile zones. Shown when this browser's key is an
@@ -153,6 +154,17 @@ export const AdminZones: Component = () => {
               title="See what a free user sees when someone tips them"
             >
               Send me a test tip
+            </button>
+            <button
+              class="admin-btn"
+              onClick={() => {
+                const someone = members.find((m) => m.key !== myKey());
+                socialActions.testPokeToMe(myKey(), someone ? { key: someone.key, name: someone.name, avatar: someone.avatar } : { key: 'test-poker', name: 'Ana#1000', avatar: null });
+                setDemoNote('Test poke sent to you: open a zone to see it.');
+              }}
+              title="See what you see when someone pokes you"
+            >
+              Get a test poke
             </button>
           </div>
           <Show when={demoNote()}>

@@ -36,6 +36,9 @@ const centerOf = (c: { lat: number; lng: number }[]) => {
 
 export const MapScreen: Component = () => {
   let canvas!: HTMLCanvasElement;
+  // admin tapped a post on the map: show a Delete bar for it
+  const [adminPick, setAdminPick] = createSignal<string | null>(null);
+  const pickedPost = () => posts.find((p) => p.id === adminPick()) ?? null;
   const [stats, setStats] = createSignal<EngineStats | null>(null);
   // the C++ engine, once it has started (null until then)
   const [eng, setEng] = createSignal<MapEngine | null>(null);
@@ -49,7 +52,8 @@ export const MapScreen: Component = () => {
     let statsTimer = 0;
     const e: MapEngine = new MapEngine(canvas, {
       // while choosing a location, tapping the map moves the pin there
-      onClick: (at) => { if (picking()) e.flyTo(at); },
+      onClick: (at) => { setAdminPick(null); if (picking()) e.flyTo(at); },
+      onPostTap: (id) => { if (isAdmin() || adminRequested) setAdminPick(id); },
       onMyLocationMoved: () => { setMyAt(e.getMyLocation()); setDragChip(null); },
       // live address above the blue dot while you drag it
       onMyLocationDrag: (at, screen) => {
@@ -196,10 +200,22 @@ export const MapScreen: Component = () => {
         )}
       </Show>
 
+      {/* admin tapped a post: delete it */}
+      <Show when={pickedPost()}>
+        {(p) => (
+          <div class="admin-pick ui-card" role="status">
+            <span class="admin-pick-tag">Admin</span>
+            <span class="admin-pick-text">{p().comment || '(no comment)'}</span>
+            <button class="ui-btn destructive sm" onClick={() => { postActions.deletePost(p().id); setAdminPick(null); }}>Delete</button>
+            <button class="ui-btn ghost icon sm" onClick={() => setAdminPick(null)} aria-label="Close">✕</button>
+          </div>
+        )}
+      </Show>
+
       {/* top-left: Admin (admins / ?admin only) */}
       <Show when={isAdmin() || adminRequested}>
         <div class={['map-top', { 'is-busy': picking() || !!drawMode() }]}>
-          <AdminMenu />
+          <AdminMenu engine={eng()} />
         </div>
       </Show>
 

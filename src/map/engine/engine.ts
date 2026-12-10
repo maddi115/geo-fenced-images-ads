@@ -89,6 +89,8 @@ export interface EngineStats {
 
 export interface EngineEvents {
   onClick?: (at: LatLng) => void;
+  /** a post was tapped (its card opens); admins get a Delete button for it */
+  onPostTap?: (postId: string) => void;
   /** the user finished dragging their blue dot */
   onMyLocationMoved?: () => void;
   /** while dragging the blue dot: where it is (css px on screen) */
@@ -504,7 +506,12 @@ export class MapEngine {
       // tapping a post opens its card (phones have no hover); not while placing something.
       // Posts sit on top, so a post inside a profile zone opens the post, not the zone.
       if (!this.placing) {
-        if (this.ex.engine_tap(p.x * this.dpr, p.y * this.dpr) >= 0) return;
+        const hit = this.ex.engine_tap(p.x * this.dpr, p.y * this.dpr);
+        if (hit >= 0) {
+          const id = this.postIds[hit];
+          if (id) this.events.onPostTap?.(id);
+          return;
+        }
         const area = this.ex.engine_hit_area(p.x * this.dpr, p.y * this.dpr);
         const id = area >= 0 ? this.areaIds[area] : undefined;
         if (id && this.events.onAreaTap?.(id, p)) return;

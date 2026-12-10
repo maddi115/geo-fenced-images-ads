@@ -58,4 +58,27 @@
 .admin-btn.active { background: var(--ui-accent); border-color: var(--ui-ring); }
 .admin-message { color: var(--ui-fg); font-weight: 500; }
 .admin-demo { border-top: 1px dashed var(--ui-border); padding-top: 8px; display: flex; flex-direction: column; gap: 6px; }
+.admin-btn.danger { color: #fca5a5; border-color: rgba(239, 68, 68, 0.45); }
+.admin-btn.danger:hover { background: rgba(239, 68, 68, 0.15); }
+.admin-post-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; max-height: 240px; overflow-y: auto; }
+.admin-post-list li { display: flex; align-items: center; gap: 6px; }
+.admin-post-main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 8px;
+  border: 0;
+  border-radius: 6px;
+  background: var(--ui-muted);
+  color: var(--ui-fg);
+  font: 13px/1.3 var(--ui-font);
+  text-align: left;
+  cursor: pointer;
+}
+.admin-post-main:hover { background: var(--ui-accent); }
+.admin-post-kind { flex: none; font-size: 12px; }
+.admin-post-text { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.admin-post-left { flex: none; font-size: 11px; color: var(--ui-muted-fg); }
 .admin-key { font-family: ui-monospace, monospace; font-size: 11px; word-break: break-all; color: var(--ui-muted-fg); }

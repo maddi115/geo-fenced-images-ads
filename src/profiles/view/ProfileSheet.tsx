@@ -1,9 +1,9 @@
 // The box at the bottom of a profile zone. Everything lives here, nothing on top:
-//   ‹ Map · zone name · your photo          (your photo opens "Upload")
-//   the notification (or "💸 $5 waiting · Sign in with Google" for a free user with tips)
-//   the selected person: face, name, bio or "Checked in today ▶"
-//   ONE main button: Add your profile / Join zone / ⬆ Upload / 💸 Tip <name>
-// Pulse, Reveal, Follow, Followings and Messages are hidden until they work
+//   ‹ Map · zone name · 💬 Messages, Following
+//   the notification ("26 here", "Ana poked you · Poke back", or tips waiting)
+//   the selected person (no card): face, name, bio or "Checked in today ▶"; tap yourself = Upload
+//   the actions: Message · Poke · Follow · Tip for someone else; Join / Upload for you
+// Pulse and Reveal are hidden until payments + the server make them work
 // (PROFILE_ZONES.SHOW_COMING_SOON in app/config.ts shows them greyed out).
 // It grows taller for the Welcome screen, sign-up and editing, then shrinks back.
 
@@ -25,11 +25,15 @@ import { ProfileForm } from './ProfileForm';
 import { SignUp } from './SignUp';
 import { TipDialog } from './TipDialog';
 import { MeSheet } from './MeSheet';
+import { ChatPanel } from '../social/ChatPanel';
+import { PeopleList } from '../social/PeopleList';
+import {
+  acknowledged, conversations, follows, isFollowing, myPokeTo, pokeFrom, socialActions, unansweredPoke, type Contact,
+} from '../social/social-store';
 
 const SOON = [
   { emoji: '❤️', label: 'Pulse', cost: '$1' },
   { emoji: '📸', label: 'Reveal', cost: '$5' },
-  { emoji: '+', label: 'Follow', cost: '' },
 ];
 
 export const ProfileSheet: Component<{
@@ -40,6 +44,7 @@ export const ProfileSheet: Component<{
   myKey: string;
   joined: boolean;
   onBack: () => void;
+  onJump: (key: string) => boolean;
   onWatchCheckin: () => void;
 }> = (props) => {
   // first visit: the original Welcome screen; signed-up people go straight to the zone
@@ -48,6 +53,8 @@ export const ProfileSheet: Component<{
   const [tipping, setTipping] = createSignal<ZonePerson | null>(null);
   const [meOpen, setMeOpen] = createSignal(false);
   const [recording, setRecording] = createSignal<ClipKind | null>(null);
+  const [chat, setChat] = createSignal<Contact | null>(null);
+  const [list, setList] = createSignal<'messages' | 'following' | null>(null);
   const isMe = () => !!props.person && props.person.key === props.myKey;
   const other = () => (props.person && !isMe() ? props.person : null);
   const checkin = () => (props.person ? clips()[props.person.key]?.checkin ?? null : null);
@@ -69,13 +76,21 @@ export const ProfileSheet: Component<{
     if (!isPaid()) return paidActions.openLogin(); // tipping needs the paid login
     setTipping(p);
   };
-  /** your photo / your card: "Upload" (or sign up first) */
+  /** your face / Upload button: "Upload" (or sign up first) */
   const openMe = () => (signedUp() ? setMeOpen(true) : setMode('signup'));
+  const contact = (p: ZonePerson): Contact => ({ key: p.key, name: p.name, avatar: p.avatar });
+  const myName = () => username();
+  // someone poked me and I haven't poked back
+  const poked = () => unansweredPoke(props.myKey);
+  const pokeLabel = (p: ZonePerson) => {
+    if (acknowledged(props.myKey, p.key) && myPokeTo(props.myKey, p.key)!.at >= (pokeFrom(p.key, props.myKey)?.at ?? 0)) return '👋 Poked';
+    return pokeFrom(p.key, props.myKey) ? '👋 Poke back' : '👋 Poke';
+  };
 
   return (
     <div class={['sheet', { tall: mode() !== 'view' }]}>
       <div class="sheet-scroll">
-        {/* ‹ Map · zone name · your photo */}
+        {/* ‹ Map · zone name · Messages, Following */}
         <div class="sheet-head">
           <button class="sheet-back" onClick={props.onBack} aria-label="Back to the map">
             <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true">
@@ -84,10 +99,21 @@ export const ProfileSheet: Component<{
             Map
           </button>
           <span class="sheet-zone-name">{props.zoneName}</span>
-          <button class="sheet-me" onClick={openMe} title="You: upload, edit profile, paid account">
-            <Face person={{ key: props.myKey || 'me', name: username(), avatar: avatar() }} class={['sheet-me-face', { paid: isPaid() }]} />
-            <Show when={waiting() > 0}><span class="sheet-me-dot" /></Show>
-          </button>
+          <div class="sheet-links">
+            <button class="sheet-link" onClick={() => setList('messages')} title="Messages" aria-label="Messages">
+              <svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true">
+                <path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" d="M4 5h16v11H9l-5 4z" />
+              </svg>
+              <Show when={conversations(props.myKey).length}><span class="sheet-link-count">{conversations(props.myKey).length}</span></Show>
+            </button>
+            <button class="sheet-link" onClick={() => setList('following')} title="Following" aria-label="Following">
+              <svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true">
+                <circle cx="9" cy="8" r="3.2" fill="none" stroke="currentColor" stroke-width="1.8" />
+                <path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" d="M3.5 19c.8-3.2 3-5 5.5-5s4.7 1.8 5.5 5M16 10.5l2 2 3.5-4" />
+              </svg>
+              <Show when={follows().length}><span class="sheet-link-count">{follows().length}</span></Show>
+            </button>
+          </div>
         </div>
 
         <Switch>
@@ -122,6 +148,9 @@ export const ProfileSheet: Component<{
             <Show
               when={waiting() > 0}
               fallback={
+                <Show
+                  when={poked()}
+                  fallback={
                 <div class="sheet-island">
                   <Face person={{ key: props.myKey || 'me', name: username(), avatar: avatar() }} class={['island-face', { paid: isPaid() }]} />
                   <span class="island-text">{other() ? 'really close to' : `${props.count} here`}</span>
@@ -129,6 +158,18 @@ export const ProfileSheet: Component<{
                     {(p) => <Face person={p()} class={['island-face', { paid: p().paid }]} />}
                   </Show>
                 </div>
+                  }
+                >
+                  {(pk) => (
+                    <button
+                      class="sheet-island notice"
+                      onClick={() => socialActions.poke(props.myKey, myName(), { key: pk().from, name: pk().name, avatar: null })}
+                      title="Poke them back"
+                    >
+                      👋 {pk().name.split('#')[0]} poked you · Poke back
+                    </button>
+                  )}
+                </Show>
               }
             >
               <button class="sheet-island payout" onClick={() => tipActions.linkGoogleForPayout()} title="Getting paid is free">
@@ -136,9 +177,9 @@ export const ProfileSheet: Component<{
               </button>
             </Show>
 
-            {/* the selected person (tap yourself to upload) */}
+            {/* the selected person, no card (tap yourself to upload) */}
             <div
-              class={['sheet-row', { paid: !!props.person?.paid, mine: isMe() }]}
+              class={['sheet-person', { mine: isMe() }]}
               onClick={() => { if (isMe()) openMe(); }}
             >
               <Show
@@ -152,13 +193,18 @@ export const ProfileSheet: Component<{
               >
                 {(p) => (
                   <>
-                    <Face person={p()} class={['sheet-avatar', { paid: p().paid, checked: !!checkin() }]} />
+                    <span class={['neon-ring', { on: !!checkin() }]}>
+                      <Face person={p()} class={['sheet-avatar', { paid: p().paid }]} />
+                    </span>
                     <div class="sheet-card-text">
                       <div class="sheet-card-name">
                         <span class="sheet-name">{p().name}</span>
                         <Show when={p().paid}><PaidBadge test /></Show>
                         <Show when={isMe()}><span class="sheet-you">You</span></Show>
                       </div>
+                      <Show when={!isMe() && acknowledged(props.myKey, p().key)}>
+                        <div class="sheet-ack">👋 You acknowledged each other</div>
+                      </Show>
                       <Show
                         when={checkin()}
                         fallback={
@@ -182,12 +228,6 @@ export const ProfileSheet: Component<{
                   </>
                 )}
               </Show>
-              <Show when={PROFILE_ZONES.SHOW_COMING_SOON}>
-                <div class="sheet-nav">
-                  <button class="sheet-nav-btn" disabled title="Coming with the server">Followings</button>
-                  <button class="sheet-nav-btn" disabled title="Coming with the server">Messages</button>
-                </div>
-              </Show>
             </div>
 
             <Show when={PROFILE_ZONES.SHOW_COMING_SOON}>
@@ -205,31 +245,46 @@ export const ProfileSheet: Component<{
               </div>
             </Show>
 
-            {/* one main button for what makes sense right now */}
-            <div class="sheet-join">
-              <Switch>
-                <Match when={!signedUp()}>
+            {/* actions: for someone else Message · Poke · Follow · Tip; for you Join / Upload */}
+            <Switch>
+              <Match when={!signedUp()}>
+                <div class="sheet-buttons">
                   <button class="sheet-btn primary wide" onClick={() => setMode('signup')}>Add your profile</button>
-                </Match>
-                <Match when={other()}>
-                  {(p) => (
-                    <>
-                      <button class="sheet-btn primary" onClick={() => tip(p())}>💸 Tip {p().name.split('#')[0]}</button>
-                      <Show when={!props.joined}>
-                        <button class="sheet-btn" onClick={join} disabled={busy()}>Join zone</button>
-                      </Show>
-                    </>
-                  )}
-                </Match>
-                <Match when={!props.joined}>
+                </div>
+              </Match>
+              <Match when={other()}>
+                {(p) => (
+                  <div class="sheet-buttons four">
+                    <button class="sheet-btn" onClick={() => setChat(contact(p()))}>💬 Message</button>
+                    <button
+                      class={['sheet-btn', { on: pokeLabel(p()) === '👋 Poked' }]}
+                      onClick={() => socialActions.poke(props.myKey, myName(), contact(p()))}
+                    >
+                      {pokeLabel(p())}
+                    </button>
+                    <button
+                      class={['sheet-btn', { on: isFollowing(p().key) }]}
+                      onClick={() => (isFollowing(p().key) ? socialActions.unfollow(p().key) : socialActions.follow(contact(p())))}
+                    >
+                      {isFollowing(p().key) ? '✓ Following' : '+ Follow'}
+                    </button>
+                    <button class="sheet-btn primary" onClick={() => tip(p())}>💸 Tip</button>
+                  </div>
+                )}
+              </Match>
+              <Match when={!props.joined}>
+                <div class="sheet-buttons">
                   <button class="sheet-btn primary" onClick={join} disabled={busy()}>Join zone</button>
                   <button class="sheet-btn" onClick={openMe}>⬆ Upload</button>
-                </Match>
-                <Match when={props.joined}>
+                </div>
+              </Match>
+              <Match when={props.joined}>
+                <div class="sheet-buttons">
                   <button class="sheet-btn primary wide" onClick={openMe}>⬆ Upload</button>
-                </Match>
-              </Switch>
-            </div>
+                </div>
+              </Match>
+            </Switch>
+
           </Match>
         </Switch>
       </div>
@@ -243,6 +298,14 @@ export const ProfileSheet: Component<{
           onLeave={leave}
           onClose={() => setMeOpen(false)}
         />
+      </Show>
+      <Show when={chat()}>
+        {(c) => <ChatPanel me={props.myKey} with={c()} paid={props.person?.key === c().key && !!props.person?.paid} onClose={() => setChat(null)} />}
+      </Show>
+      <Show when={list()}>
+        {(k) => (
+          <PeopleList kind={k()} me={props.myKey} onChat={(c) => setChat(c)} onJump={props.onJump} onClose={() => setList(null)} />
+        )}
       </Show>
       <Show when={tipping()}>
         {(p) => <TipDialog to={p()} myKey={props.myKey} onClose={() => setTipping(null)} />}

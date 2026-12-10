@@ -1,14 +1,15 @@
-// "Upload": slides up when you tap your own profile (your photo in the box, your card, or the
+// "Upload": slides up when you tap your own profile (your face and name in the box, or the
 // Upload button). Two big choices, Preview video and Check in, then the quieter things:
 // Edit profile, Leave zone, your paid account.
 
-import { Component, Show, createSignal, onSettled } from 'solid-js';
+import { Component, Show } from 'solid-js';
 import { avatar, username } from '../../identity/profile';
 import { isPaid } from '../../paid-user/paid-store';
 import { PaidLoginButton } from '../../paid-user/PaidLogin';
 import { clips } from '../clips/clips-store';
 import { CLIP_RULES, agoText, leftText, type ClipKind } from '../clips/clip-types';
 import { Face } from './Face';
+import { SlideSheet } from './SlideSheet';
 
 export const MeSheet: Component<{
   myKey: string;
@@ -18,26 +19,7 @@ export const MeSheet: Component<{
   onLeave: () => void;
   onClose: () => void;
 }> = (props) => {
-  const [closing, setClosing] = createSignal(false);
   const mine = () => clips()[props.myKey] ?? {};
-
-  /** play the slide-down, then really close */
-  const close = (then?: () => void) => {
-    if (closing()) return;
-    setClosing(true);
-    window.setTimeout(() => { props.onClose(); then?.(); }, 180);
-  };
-
-  onSettled(() => {
-    // Esc closes this first (not the whole profiles view)
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key !== 'Escape') return;
-      e.stopImmediatePropagation();
-      close();
-    };
-    window.addEventListener('keydown', onKey, true);
-    return () => window.removeEventListener('keydown', onKey, true);
-  });
 
   const previewNote = () => {
     const p = mine().preview;
@@ -50,9 +32,9 @@ export const MeSheet: Component<{
   };
 
   return (
-    <div class={['me-sheet-backdrop', { closing: closing() }]} onClick={() => close()}>
-      <div class="me-sheet ui-card" role="dialog" aria-modal="true" aria-label="Upload" onClick={(e) => e.stopPropagation()}>
-        <div class="me-sheet-grip" aria-hidden="true" />
+    <SlideSheet label="Upload" onClose={props.onClose}>
+      {(close) => (
+      <>
         <div class="me-sheet-head">
           <Face person={{ key: props.myKey || 'me', name: username(), avatar: avatar() }} class={['me-sheet-face', { paid: isPaid() }]} />
           <div class="me-sheet-who">
@@ -91,7 +73,8 @@ export const MeSheet: Component<{
             <PaidLoginButton theme="dark" />
           </div>
         </div>
-      </div>
-    </div>
+      </>
+      )}
+    </SlideSheet>
   );
 };

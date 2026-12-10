@@ -46,8 +46,10 @@ export const ClipRecorder: Component<{ kind: ClipKind; onClose: (saved: boolean)
   // ---------------------------------------------------------------- camera
   const startCamera = async () => {
     setError('');
-    setPhase('starting');
-    flush(); // put the camera's <video> on the page now
+    if (phase() !== 'starting') {
+      setPhase('starting');
+      flush(); // put the camera's <video> on the page now
+    }
     try {
       stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user', width: { ideal: 720 }, height: { ideal: 720 } }, audio: false });
       if (camVideo) { camVideo.srcObject = stream; await camVideo.play().catch(() => {}); }

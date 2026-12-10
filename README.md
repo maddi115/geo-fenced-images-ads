@@ -114,20 +114,27 @@ profiles view grows out of the spot you tapped (the look of proximity-profiles-s
 kept simple: the faces, one quiet line, and one box.
 - **the Apple Watch grid:** you top center, scroll down for everyone else, drag left and right
   to see the side faces; the face near the top is the selected one
-- **pull and hold to change page:** pull past the bottom and hold = next page, past the top
-  and hold = previous page ("Keep holding · page 2" fills up). With a mouse wheel, keep
-  scrolling past the end.
+- **pull and hold to change page:** pull past the bottom and hold (about a third of a second)
+  = next page, past the top and hold = previous page ("Keep holding · page 2" fills up). With
+  a mouse wheel, keep scrolling past the end.
 - **one quiet line** under the grid: the page numbers and the count (`1 2 · 26 people`)
 - **the box** holds everything else:
-  - top row: **‹ Map** · the zone's name · **your photo**
-  - the notification ("26 here", or "you · really close to · them")
-  - the selected person: face, name, bio, or "● Checked in today ▶"
-  - **one main button** for what makes sense: Add your profile / Join zone / ⬆ Upload /
-    💸 Tip *name*
-- **tap your photo, your own card, or ⬆ Upload** and the **Upload** popup slides up:
-  two big choices, **Preview video** and **Check in**, then Edit profile, Leave zone and
-  your paid account
-- Pulse, Reveal, Follow, Followings and Messages are hidden until they work
+  - top row: **‹ Map** · the zone's name · **💬 Messages** and **Following** (with counts)
+  - the notification ("26 here", "you · really close to · them", "👋 Ana poked you · Poke
+    back", or tips waiting)
+  - the selected person, no card: face, name, bio, or "● Checked in today ▶"
+  - the buttons: for someone else **💬 Message · 👋 Poke · + Follow · 💸 Tip**; for you
+    Join zone / **⬆ Upload**
+- **tap your own face/name or ⬆ Upload** and the **Upload** popup slides up: two big
+  choices, **Preview video** and **Check in**, then Edit profile, Leave zone and your paid
+  account
+- **Chat, Follow and Poke are free.** Chat opens a panel with bubbles; Messages lists everyone
+  you've talked to. People you follow get a small white ✓ on their face; tap them in
+  Following to jump to them. Poke someone and they see "Ana poked you · Poke back"; when you
+  both have, it says "👋 You acknowledged each other". Until the server exists these stay on
+  your device (messages say "Delivers when the server is live").
+- check-ins get a neon orange → red → pink ring with a soft glow
+- no dark dimming behind popups; Pulse and Reveal are hidden until they work
   (`PROFILE_ZONES.SHOW_COMING_SOON` in `src/app/config.ts` shows them greyed out)
 - paid users stand out in white: the ring, the ★ PAID badge, the card edge and the paid login
 
@@ -146,7 +153,12 @@ have the 24-hour rule.
 **Tips** (placeholder, test money): a paid user can tip anyone ($1, $5, $10). A free user who
 gets a tip sees "💸 $5 waiting · Sign in with Google" in the box (and a green dot on their
 photo); receiving is free, they never pay anything.
-In `npm run dev`, the Admin card has **Send me a test tip** to see that notice.
+In `npm run dev`, the Admin card has **Send me a test tip** and **Get a test poke** to see
+those notices.
+
+**Admin and posts:** ⚙ Admin lists every post (tap one to fly there, **Delete** it, or
+**Reset all posts**). An admin who taps a post on the map gets a **Delete** bar at the top.
+Until the server exists this only changes your device.
 
 First visit shows the Welcome screen, then a free sign-up (name + photo), a bio and join. Esc, the Map button or the phone's back button close it.
 

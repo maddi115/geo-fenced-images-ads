@@ -1,4 +1,4 @@
-import { Component, Show, createEffect, createMemo, createSignal, onSettled } from 'solid-js';
+import { Component, Show, createEffect, createMemo, createSignal, onSettled, untrack } from 'solid-js';
 import { posts } from '../../posts/posts-store';
 import { PROFILE_ZONES } from '../../app/config';
 import { zones, openZone, myKey, zoneActions } from '../zones/zones-store';
@@ -8,6 +8,7 @@ import { AppleWatchGrid } from './AppleWatchGrid';
 import { Pager } from './Pager';
 import { ProfileSheet } from './ProfileSheet';
 import { clips } from '../clips/clips-store';
+import { follows } from '../social/social-store';
 import './profiles.css';
 
 // Full-screen profiles view for a profile zone (the look of proximity-profiles-solid):
@@ -30,6 +31,8 @@ export const ProfilesOverlay: Component = () => {
   const [page, setPage] = createSignal(0);
   const [pageDir, setPageDir] = createSignal(0);
   const [checkinRequest, setCheckinRequest] = createSignal(0);
+  const [jumpTo, setJumpTo] = createSignal<{ key: string; n: number } | null>(null);
+  const following = createMemo(() => follows().map((f) => f.who));
   // the face the user moved to the middle, and who was first then (so it resets when you join)
   const [picked, setPicked] = createSignal<{ key: string | null; first: string | null } | null>(null);
   let root: HTMLDivElement | undefined;
@@ -95,10 +98,25 @@ export const ProfilesOverlay: Component = () => {
   );
 
   // fewer people than before (someone left): stay on a page that exists
+  // (reads only the page count, so writing the page doesn't make it run again)
   createEffect(
-    () => (page() > pages() - 1 ? pages() - 1 : -1),
-    (last) => { if (last >= 0) { setPageDir(-1); setPage(last); } },
+    () => pages(),
+    (n) => { if (untrack(page) > n - 1) { setPageDir(-1); setPage(n - 1); } },
   );
+
+  /** from the Following / Messages lists: go to that person (their page, then select them) */
+  const jump = (key: string) => {
+    const i = people().findIndex((p) => p.key === key);
+    if (i < 0) return false; // not in this zone
+    const target = Math.floor(i / PER_PAGE);
+    const n = (jumpTo()?.n ?? 0) + 1;
+    if (target !== page()) {
+      goPage(target);
+      window.setTimeout(() => setJumpTo({ key, n }), 450); // after the page slides in
+    } else setJumpTo({ key, n });
+    setPicked({ key, first: people()[target * PER_PAGE]?.key ?? null });
+    return true;
+  };
 
   // Map button, Esc and the phone's back button all close it (and keep browser history tidy)
   const requestClose = () => {
@@ -163,6 +181,8 @@ export const ProfilesOverlay: Component = () => {
                   pages={pages()}
                   clips={clips()}
                   checkinRequest={checkinRequest()}
+                  following={following()}
+                  jumpTo={jumpTo()}
                   onSelect={(key) => setPicked({ key, first: pagePeople()[0]?.key ?? null })}
                   onPage={goPage}
                 />
@@ -179,6 +199,7 @@ export const ProfilesOverlay: Component = () => {
               myKey={myKey()}
               joined={joined()}
               onBack={requestClose}
+              onJump={jump}
               onWatchCheckin={() => setCheckinRequest(checkinRequest() + 1)}
             />
           </div>

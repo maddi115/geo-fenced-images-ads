@@ -46,6 +46,7 @@ geo-fenced-images-ads/
     │   ├── posts-store.ts   posts + the draft, all post actions
     │   ├── local-posts.ts   saving in this browser
     │   ├── takeover.ts      ads delete the older free pixels under them
+    │   ├── AdminPosts.tsx   admin: every post, fly to / delete / reset all
     │   ├── flow/            making a post, one question per screen:
     │   │   ├── PostFlow.tsx   "+ Post" button → Step X of 4, Back / Next, the "Posted ✓" toast
     │   │   ├── steps.ts       the 4 steps and the 3 kinds
@@ -55,13 +56,16 @@ geo-fenced-images-ads/
     │   ├── people.ts        who is in a zone (joined profiles + posters)
     │   ├── zones/           zone-types.ts, zones-store.ts, AdminZones.tsx, admin-zones.css
     │   ├── members/         member-types.ts, members-store.ts (joined profiles, stay until you leave)
+    │   ├── social/          social-store.ts (chat, follows, pokes; this device until the server),
+    │   │                    ChatPanel.tsx, PeopleList.tsx (Messages / Following)
     │   ├── clips/           video clips: clip-types.ts, clips-store.ts (IndexedDB on this device),
     │   │                    clip-encode.ts (any video or the camera → a short square clip),
     │   │                    ClipRecorder.tsx (pick a video + choose which 5 s, or record), clips.css
     │   └── view/            ProfilesOverlay (grid + pager + box), AppleWatchGrid (scroll, sideways,
     │                        pull-and-hold paging, plays the preview video), Pager (1 2 · 26 people),
     │                        ProfileSheet (the box: ‹ Map, your photo, the person, one main button),
-    │                        MeSheet (the "Upload" popup), TipDialog, SignUp (free),
+    │                        MeSheet (the "Upload" popup), SlideSheet (panels that slide up),
+    │                        TipDialog, SignUp (free),
     │                        ProfileForm (+ preview video), Face, look.ts, profiles.css
     ├── identity/          you (free): keys.ts (signing key), profile.ts (name, photo, bio),
     │                      google.ts (Google sign-in, used by the paid login)
@@ -122,6 +126,7 @@ posts-store, members-store, the profile box → paid-user/paid-store (is this pe
 | Paid account (TEST) | `paid-user/paid-store.ts` | localStorage |
 | Video clips (preview, check-in) | `profiles/clips/clips-store.ts` | IndexedDB (this device) |
 | Tips (TEST) | `payments/tips-store.ts` | localStorage |
+| Chat, follows, pokes | `profiles/social/social-store.ts` | localStorage (this device) |
 | Settings | `app/config.ts` | the code |
 
 ## Coming later

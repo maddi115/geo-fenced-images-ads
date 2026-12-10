@@ -100,8 +100,7 @@ export const PROFILE_ZONES = {
   FILE: 'profile-zones.json', // in public/; the server will replace this file later
   NAME_MAX: 32,
   PER_PAGE: 13,      // profiles per page in the profiles view
-  // Pulse, Reveal, Follow, Followings, Messages: hidden until payments + the server make
-  // them work. true = show them greyed out with a "soon" tag.
+  // Pulse, Reveal: hidden until payments + the server make them work. true = show them greyed out with a "soon" tag.
   SHOW_COMING_SOON: false,
   // a joined profile stays until you leave (free profiles are forever; paid accounts
   // still follow the 24-hour rule in PAID)
