@@ -2,10 +2,11 @@
 // A live preview shows on the map behind this panel.
 import { Component, Show } from 'solid-js';
 import { draft, message, postActions } from '../posts-store';
-import { COMMENT } from '../../app/config';
+import { COMMENT_LIMIT } from '../../app/config';
 
 export const StepSay: Component = () => {
   const count = () => draft.comment.length;
+  const limit = () => COMMENT_LIMIT[draft.kind]; // free: 50, paid: 70
   return (
     <div class="flow-say">
       <label class="ui-label" for="flow-comment">Comment</label>
@@ -14,15 +15,15 @@ export const StepSay: Component = () => {
           id="flow-comment"
           class="ui-input"
           rows={3}
-          maxlength={COMMENT.CHAR_LIMIT}
+          maxlength={limit()}
           placeholder="What's happening here?"
           value={draft.comment}
           onInput={(e) => postActions.setComment(e.currentTarget.value)}
         />
         <span
-          class={['flow-count', { warn: count() >= COMMENT.CHAR_WARNING_THRESHOLD, danger: count() >= COMMENT.CHAR_DANGER_THRESHOLD }]}
+          class={['flow-count', { warn: count() >= limit() - 15, danger: count() >= limit() - 4 }]}
         >
-          {count()}/{COMMENT.CHAR_LIMIT}
+          {count()}/{limit()}
         </span>
       </div>
 

@@ -1,4 +1,4 @@
-/* Paid accounts: the gold accent (#f5c542, PAID.GOLD) on the dark look, the login button
+/* Paid accounts: the white accent (#ffffff, PAID.COLOR) on the dark look, the login button
    (light on the map, dark on the profile zone page) and the popup. */
 
 .paid-badge {
@@ -8,9 +8,9 @@
   flex: none;
   padding: 1px 6px;
   border-radius: 10px;
-  background: rgba(245, 197, 66, 0.18);
-  border: 1px solid rgba(245, 197, 66, 0.55);
-  color: #f5c542;
+  background: rgba(255, 255, 255, 0.18);
+  border: 1px solid rgba(255, 255, 255, 0.55);
+  color: #ffffff;
   font-size: 10px;
   font-weight: 800;
   letter-spacing: 0.03em;
@@ -42,23 +42,23 @@
   transition: background 0.15s, border-color 0.15s;
 }
 .paid-login-btn.light {
-  border: 1px solid #e5c55a;
+  border: 1px solid #d4d4d8;
   background: #fffaf0;
   color: #8a6400;
   box-shadow: 0 2px 6px rgba(0, 0, 0, 0.12);
 }
-.paid-login-btn.light:hover { background: #fff3d6; }
+.paid-login-btn.light:hover { background: #f4f4f5; }
 .paid-login-btn.dark {
-  border: 1px solid rgba(245, 197, 66, 0.55);
+  border: 1px solid rgba(255, 255, 255, 0.55);
   background: hsl(0, 0%, 9%);
-  color: #f5c542;
+  color: #ffffff;
 }
 .paid-login-btn.dark:hover { background: hsl(0, 0%, 13%); }
-.paid-login-btn.signed.light { background: #1f1a0a; color: #f5c542; border-color: #f5c542; }
+.paid-login-btn.signed.light { background: #18181b; color: #ffffff; border-color: #ffffff; }
 .paid-login-left {
   padding: 0 5px;
   border-radius: 999px;
-  background: rgba(245, 197, 66, 0.2);
+  background: rgba(255, 255, 255, 0.2);
   font-size: 11px;
 }
 
@@ -82,12 +82,12 @@
   padding: 18px;
   border-radius: 8px;
   background: #0b0b0b;
-  border: 1px solid rgba(245, 197, 66, 0.45);
+  border: 1px solid rgba(255, 255, 255, 0.45);
   box-shadow: 0 20px 48px rgba(0, 0, 0, 0.5);
   color: hsl(0, 0%, 88%);
 }
 .paid-modal * { box-sizing: border-box; }
-.paid-title { display: flex; align-items: center; gap: 8px; font-size: 18px; font-weight: 800; color: #f5c542; }
+.paid-title { display: flex; align-items: center; gap: 8px; font-size: 18px; font-weight: 800; color: #ffffff; }
 .paid-rules { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 6px; }
 .paid-rules b, .paid-warning b { color: #fff; }
 .paid-warning {
@@ -154,7 +154,7 @@
   font-weight: 600;
   cursor: pointer;
 }
-.paid-primary { border: 1px solid #f5c542; background: #f5c542; color: #000; }
+.paid-primary { border: 1px solid #ffffff; background: #ffffff; color: #000; }
 .paid-secondary { border: 1px solid hsl(0, 0%, 22%); background: hsl(0, 0%, 11%); color: hsl(0, 0%, 90%); }
 .paid-account { display: flex; align-items: center; gap: 12px; }
 .paid-face {
@@ -162,13 +162,13 @@
   height: 48px;
   flex: none;
   border-radius: 50%;
-  border: 2px solid #f5c542;
+  border: 2px solid #ffffff;
   overflow: hidden;
   display: flex;
   align-items: center;
   justify-content: center;
   background: hsl(0, 0%, 15%);
-  color: #f5c542;
+  color: #ffffff;
   font-weight: 800;
   font-size: 20px;
 }

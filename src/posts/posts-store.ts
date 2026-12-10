@@ -6,8 +6,9 @@ import type { Post, PostKind } from './post-types';
 import { loadRawPosts, savePosts } from './local-posts';
 import { resizeImageFile } from '../shared/images/resize-image';
 import { startCheckout } from '../payments/checkout';
-import { ICON, ZONE, PRICES, LIFETIME_LABEL, TRUST } from '../app/config';
+import { ICON, ZONE, PRICES, LIFETIME_LABEL, TRUST, COMMENT_LIMIT } from '../app/config';
 import { checkPost, signPost, RateLimit, type RejectReason } from './post-signing';
+import { dropTakenOver } from './takeover';
 import { username, avatar } from '../identity/profile';
 import { getMyKeys } from '../identity/keys';
 import { devLog } from '../shared/dev-log';
@@ -83,7 +84,8 @@ export async function receivePosts(raws: unknown[]): Promise<number> {
   }
   if (good.length) {
     trustStats.saved += good.length;
-    savePosts(replacePosts((list) => [...list, ...good].sort((a, b) => a.createdAt - b.createdAt)));
+    // a paid ad placed on top of older free pixels deletes them (posts/takeover.ts)
+    savePosts(replacePosts((list) => dropTakenOver([...list, ...good].sort((a, b) => a.createdAt - b.createdAt))));
   }
   return good.length;
 }
@@ -116,6 +118,7 @@ export const PRICE_BY_KIND: Record<PostKind, number> = {
 
 export function missingForDraft(d: Draft): string | null {
   if (!d.comment.trim()) return 'Write a comment';
+  if (d.comment.trim().length > COMMENT_LIMIT[d.kind]) return `Keep it to ${COMMENT_LIMIT[d.kind]} letters`;
   if (d.kind !== 'pixel' && !d.imageUrl) return 'Upload an image';
   if (d.kind === 'zone' && !d.coordinates) return 'Draw a zone on the map';
   if (d.kind !== 'zone' && !d.at) return 'Place it on the map';
@@ -125,7 +128,7 @@ export function missingForDraft(d: Draft): string | null {
 export const postActions = {
   setKind(kind: PostKind) {
     // keep the comment when switching, clear the rest
-    const comment = draft.comment;
+    const comment = draft.comment.slice(0, COMMENT_LIMIT[kind]); // free posts are shorter
     setDrawMode(null);
     setPicking(false);
     setDraft(() => ({ ...emptyDraft(kind), comment }));

@@ -14,7 +14,9 @@ import type { GfxBackend } from './gpu/backend';
 import { WebGPUBackend } from './gpu/webgpu';
 import { WebGL2Backend } from './gpu/webgl2';
 import { decodeToBitmap } from '../../shared/images/jxl';
-import { avatarColor } from '../../identity/profile';
+import { avatarColor, avatar as myAvatar, username as myName } from '../../identity/profile';
+import { getMyKeys } from '../../identity/keys';
+import { untrack } from 'solid-js';
 
 const FONT_FAMILY = '"Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
 const TEXT_PX = 14;
@@ -123,6 +125,12 @@ export class MapEngine {
   private hoverIndex = -1;
   private textBuf = 0;
   private texCache = new Map<string, Promise<Tex>>();
+  // paid icons show their cross streets all the time; if street data wasn't loaded yet,
+  // re-send the posts when more street data arrives
+  private lastSync: { posts: readonly EnginePost[]; draft: Draft } | null = null;
+  private addressPending = false;
+  private addressTimer = 0;
+  private myKey = '';
   private postIds: string[] = [];
   private postInfo: PostInfo[] = [];
   private placing = false;
@@ -254,14 +262,27 @@ export class MapEngine {
   /** Re-send all posts + the draft to C++ */
   async setPosts(posts: readonly EnginePost[], draft: Draft) {
     const version = ++this.updateVersion;
+    this.lastSync = { posts, draft };
+    this.addressPending = false;
+    if (!this.myKey) this.myKey = (await getMyKeys().catch(() => null))?.publicKey ?? '';
     const list: (EnginePost & { draft?: boolean })[] = posts.map((p) => ({ ...p }));
     const d = draftToPost(draft);
-    if (d) list.push({ ...d, draft: true });
+    // (the draft shows your current name and photo; read without subscribing: the map screen
+    // re-sends posts when they change)
+    if (d) list.push({ ...d, draft: true, author: untrack(() => ({ key: this.myKey || 'me', name: myName(), avatar: myAvatar() })) });
 
     // prepare every texture first (async), then hand everything to C++ in one go
     const prepared = await Promise.all(
       list.map(async (p) => {
-        const label = p.comment.trim() ? await this.labelTex(p.comment.trim(), !!p.draft) : null;
+        let label: Tex | null;
+        if (p.kind === 'icon' && p.at && p.author) {
+          // paid icon: photo + cross streets always showing, then the comment
+          const address = this.addressNow(p.at);
+          if (address === null) this.addressPending = true;
+          label = await this.iconLabelTex(p.comment.trim(), p.author, address, !!p.draft);
+        } else {
+          label = p.comment.trim() ? await this.labelTex(p.comment.trim(), !!p.draft) : null;
+        }
         const image = p.imageUrl ? await this.imageTex(p.imageUrl) : null;
         const thumb = p.kind === 'zone' && p.imageUrl ? await this.thumbTex(p.imageUrl) : null;
         return { p, label, image, thumb };
@@ -542,6 +563,15 @@ export class MapEngine {
     }
   }
 
+  /** more street data arrived: if a paid icon was still waiting for its cross streets, redo the labels */
+  private streetDataArrived() {
+    if (!this.addressPending || !this.lastSync) return;
+    clearTimeout(this.addressTimer);
+    this.addressTimer = window.setTimeout(() => {
+      if (this.addressPending && this.lastSync) this.setPosts(this.lastSync.posts, this.lastSync.draft);
+    }, 400);
+  }
+
   private onWorkerMessage(slot: { busy: number }, msg: any) {
     if (msg.type === 'ready') return this.pumpTiles();
     slot.busy--;
@@ -553,6 +583,7 @@ export class MapEngine {
       new Uint8Array(this.ex.memory.buffer, ptr, blob.length).set(blob);
       this.ex.engine_tile_upload(msg.z, msg.x, msg.y, ptr, blob.length);
       this.ex.engine_free(ptr);
+      this.streetDataArrived();
     } else {
       this.ex.engine_tile_failed(msg.z, msg.x, msg.y);
     }
@@ -601,6 +632,7 @@ export class MapEngine {
       this.buildMsSum += performance.now() - t0;
       this.builds++;
       this.ex.engine_tile_upload(z, x, y, out, size);
+      this.streetDataArrived();
     } catch {
       this.ex.engine_tile_failed(z, x, y);
     }
@@ -793,6 +825,76 @@ export class MapEngine {
       ctx.clip();
       ctx.drawImage(img, b + (size - w) / 2, b + (size - h) / 2, w, h);
       ctx.restore();
+      return this.uploadCanvas(cv);
+    });
+  }
+
+  // paid icon label: [photo] 📍 cross streets, then the comment, on a white card
+  private iconLabelTex(text: string, author: Author, address: string | null, draft: boolean) {
+    const dpr = this.dpr;
+    const addr = address === null ? 'Finding cross streets…' : address || 'No street names here';
+    const faceKey = author.avatar ? `${author.avatar.length}:${author.avatar.slice(-24)}` : author.key;
+    return this.cached(`icon:${dpr}:${draft}:${faceKey}:${addr}:${text}`, async () => {
+      const font = `600 ${TEXT_PX * dpr}px ${FONT_FAMILY}`;
+      const addrFont = `500 ${12.5 * dpr}px ${FONT_FAMILY}`;
+      const pad = { x: 10 * dpr, y: 7 * dpr };
+      const face = 22 * dpr, gap = 7 * dpr;
+      const maxW = 260 * dpr;
+      const meas = document.createElement('canvas').getContext('2d')!;
+      meas.font = font;
+      const lines = text ? wrap(meas, text, maxW - pad.x * 2) : [];
+      const lineH = Math.round(TEXT_PX * 1.35 * dpr);
+      const textW = lines.length ? Math.max(...lines.map((l) => meas.measureText(l).width)) : 0;
+      meas.font = addrFont;
+      const pinW = 9 * dpr;
+      const addrW = Math.min(maxW - pad.x * 2 - face - gap - pinW - 4 * dpr, meas.measureText(addr).width);
+      const rowW = face + gap + pinW + 4 * dpr + addrW;
+      const cardW = Math.ceil(Math.min(maxW, Math.max(textW, rowW) + pad.x * 2));
+      const rowH = face;
+      const cardH = Math.ceil(pad.y * 2 + rowH + (lines.length ? 5 * dpr + lines.length * lineH : 0));
+      const { cv, ctx, m } = shadowCanvas(cardW, cardH, dpr);
+      card(ctx, m, m, cardW, cardH, 8 * dpr, dpr, draft);
+      // photo (or the colored letter)
+      const fx = m + pad.x, fy = m + pad.y;
+      const img = author.avatar ? await loadImage(author.avatar).catch(() => null) : null;
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(fx + face / 2, fy + face / 2, face / 2, 0, Math.PI * 2);
+      ctx.clip();
+      if (img) ctx.drawImage(img, fx, fy, face, face);
+      else {
+        ctx.fillStyle = avatarColor(author.key);
+        ctx.fillRect(fx, fy, face, face);
+        ctx.fillStyle = '#fff';
+        ctx.font = `700 ${11 * dpr}px ${FONT_FAMILY}`;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(author.name.charAt(0).toUpperCase(), fx + face / 2, fy + face / 2 + 0.5 * dpr);
+      }
+      ctx.restore();
+      // red pin + cross streets
+      const cy = fy + face / 2;
+      const px = fx + face + gap;
+      ctx.fillStyle = address === '' ? '#9aa0a6' : '#ea4335';
+      ctx.beginPath();
+      ctx.arc(px + pinW / 2, cy - 1.5 * dpr, pinW / 2, Math.PI, 0);
+      ctx.lineTo(px + pinW / 2, cy + 5 * dpr);
+      ctx.closePath();
+      ctx.fill();
+      ctx.fillStyle = '#fff';
+      ctx.beginPath();
+      ctx.arc(px + pinW / 2, cy - 1.5 * dpr, 1.6 * dpr, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.font = addrFont;
+      ctx.fillStyle = '#5f6368';
+      ctx.textBaseline = 'middle';
+      ctx.textAlign = 'left';
+      ctx.fillText(addr, px + pinW + 4 * dpr, cy, addrW);
+      // comment
+      ctx.fillStyle = '#202124';
+      ctx.font = font;
+      const ty = fy + rowH + 5 * dpr;
+      lines.forEach((l, i) => ctx.fillText(l, m + pad.x, ty + lineH * (i + 0.5)));
       return this.uploadCanvas(cv);
     });
   }

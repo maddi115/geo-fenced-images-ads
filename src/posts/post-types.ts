@@ -18,17 +18,18 @@ const Signed = {
   id: z.string().regex(/^[0-9a-f]{32}$/), // made from the signed text, so it can't be changed either
   comment: CommentText,
   createdAt: Time, // ms since 1970
-  expiresAt: Time, // createdAt + 24h / 4 days / 7 days (checked)
+  expiresAt: Time, // createdAt + 14 days / 4 days / 7 days (checked)
   author: AuthorSchema,
   sig: z.string().regex(/^[A-Za-z0-9_-]{86}$/),
   work: z.number().int().nonnegative(), // anti-spam puzzle answer
 };
 
-// Free: red pixel + comment (24 hours)
+// Free: red pixel + comment (14 days, 50 letters)
 export const PixelPostSchema = z.object({
   kind: z.literal('pixel'),
   at: LatLngSchema,
   ...Signed,
+  comment: z.string().trim().max(COMMENT.FREE_CHAR_LIMIT),
 });
 
 // Paid #1: custom uploaded icon (225px) + comment (4 days)

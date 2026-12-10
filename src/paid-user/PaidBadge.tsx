@@ -1,5 +1,5 @@
-// The gold "PAID" badge that marks paid users (bottom box, notification, map button).
-// The grid draws the same gold as a ring around their face (PAID.GOLD in app/config.ts).
+// The white "PAID" badge that marks paid users (bottom box, notification, map button).
+// The grid draws the same white as a ring around their face (PAID.COLOR in app/config.ts).
 import { Component, Show } from 'solid-js';
 import './paid-user.css';
 

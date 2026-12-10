@@ -1,8 +1,7 @@
 import { createStore, snapshot } from 'solid-js';
-import { PROFILE_ZONES } from '../../app/config';
 import { getMyKeys, signText, verifyText } from '../../identity/keys';
 import { username, avatar, bio, isValidFullName } from '../../identity/profile';
-import { MemberSchema, memberSignedText, type Member } from './member-types';
+import { MemberSchema, memberSignedText, STAYS, type Member } from './member-types';
 import { isPaid } from '../../paid-user/paid-store';
 
 // Profiles people added to a zone with "Join zone".
@@ -12,8 +11,9 @@ import { isPaid } from '../../paid-user/paid-store';
 // checked (signature, expiry) the same way as yours.
 
 const LOCAL_KEY = 'geofence-studio:members:v2'; // v2: profiles carry the paid flag
-const HOUR = 60 * 60 * 1000;
-const MAX_STAY = PROFILE_ZONES.JOIN_HOURS * HOUR;
+// A joined profile stays until you leave (expiresAt = STAYS). Old profiles from before
+// that kept a 4-hour limit and still run out on their own.
+const OLD_MAX_STAY = 4 * 60 * 60 * 1000;
 
 const [members, setMembers] = createStore<Member[]>([]);
 export { members };
@@ -25,7 +25,8 @@ async function verified(raws: unknown, now = Date.now()): Promise<Member[]> {
     const r = MemberSchema.safeParse(raw);
     if (!r.success) continue;
     const m = r.data;
-    if (m.expiresAt <= now || m.expiresAt - m.joinedAt > MAX_STAY || m.joinedAt > now + 5 * 60 * 1000) continue;
+    if (m.joinedAt > now + 5 * 60 * 1000) continue;
+    if (m.expiresAt !== STAYS && (m.expiresAt <= now || m.expiresAt - m.joinedAt > OLD_MAX_STAY)) continue;
     if (!isValidFullName(m.name)) continue;
     if (!(await verifyText(m.key, m.sig, memberSignedText(m)))) continue;
     out.push(m);
@@ -89,7 +90,7 @@ export const memberActions = {
   async join(zoneId: string): Promise<boolean> {
     try {
       const now = Date.now();
-      const mine = await signMine(zoneId, now, now + MAX_STAY);
+      const mine = await signMine(zoneId, now, STAYS);
       replace([...snapshot(members).filter((m) => m.key !== mine.key), mine]);
       return true;
     } catch (e) {

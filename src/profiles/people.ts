@@ -14,7 +14,7 @@ export interface ZonePerson {
   avatar: string | null;
   bio: string;
   joined: boolean; // added their profile to this zone
-  paid: boolean;   // has a paid account (gold look)
+  paid: boolean;   // has a paid account (white look)
   posts: Post[];   // their posts inside this zone, newest first
   latest: number;  // when they joined, or their newest post here
 }

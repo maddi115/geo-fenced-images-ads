@@ -1,14 +1,17 @@
 // The Apple Watch grid from proximity-profiles-solid, rebuilt for Solid 2 as a list you scroll:
 //   * rows of 1 · 3 · 2 · 3 · 2 · 2 (13 per page); you (or the newest person) top center
 //   * scroll down with the mouse wheel, trackpad or a finger; it glides and stops at the ends
-//   * drag a little left / right (up to 70 px) to look at the side faces; it stays there
-//   * paid users get a gold ring
+//   * drag left / right (up to 160 px) to look at the side faces; it stays there
+//   * pull past the bottom and hold = next page; past the top and hold = previous page
+//   * paid users get a white ring; a check-in today gets a green ring
+//   * the selected face plays that person's preview video (or their check-in, on request)
 //   * faces grow near the top focus spot (original shrink rule, gentler); that face is selected
 //   * tap a face to select it and scroll it up to the focus spot
 //   * original circle size, spacing and pastel colors (look.ts); draws only while moving
 
 import { Component, createEffect, onSettled } from 'solid-js';
 import type { ZonePerson } from '../people';
+import type { ProfileClips } from '../clips/clips-store';
 import { pastelFor } from './look';
 import { PAID } from '../../app/config';
 
@@ -19,9 +22,16 @@ const MIN_SCALE = 0.45;
 const GLIDE_DECAY_MS = 260;
 const SCROLL_TO_MS = 360;
 const PAGE_MS = 280;
-// how far you can drag sideways: a bit more than half a face, just enough for a side face
-// to reach the middle (faces sit 118 px apart), not more
-const SIDE_LIMIT = 70;
+// how far you can drag sideways: far enough to bring the side faces well past the middle
+const SIDE_LIMIT = 160;
+// room above the selected face, so its rings are never cut off
+const TOP_ROOM = 34;
+// pull-and-hold to change page
+const PULL_PX = 70;        // pull this far past the end...
+const HOLD_MS = 650;       // ...and hold this long
+const WHEEL_PULL = 700;    // mouse wheel: keep scrolling this much past the end
+const SELECT_RING = '#3f3f46'; // selected face: a dark, quiet ring
+const CHECKIN_RING = '#34d399'; // checked in today
 
 type Pt = { x: number; y: number };
 
@@ -47,7 +57,13 @@ export const AppleWatchGrid: Component<{
   page: number;
   /** -1 = came from the previous page, 1 = from the next, 0 = no slide */
   pageDir: number;
+  pages: number;
+  /** each person's clips (preview video, check-in) */
+  clips: Record<string, ProfileClips>;
+  /** bumps when someone asks to watch the selected person's check-in */
+  checkinRequest: number;
   onSelect: (key: string | null) => void;
+  onPage: (page: number) => void;
 }> = (props) => {
   let canvas!: HTMLCanvasElement;
   let ctx: CanvasRenderingContext2D | null = null;
@@ -60,13 +76,27 @@ export const AppleWatchGrid: Component<{
   let pinned: string | null = null;   // a tapped face stays selected until you scroll
   let lastSelected: string | null = null;
   let anim = 0;
+  let stretch = 0;                    // rubber band past the ends while pulling
+  let pull: { dir: 1 | -1; since: number; progress: number } | null = null;
+  let pullFrame = 0;
+  let wheelPull = 0, wheelTimer = 0;
+  let arriveAtEnd = false;            // went back a page by pulling: start at its bottom
+  let pages = 1;
+  let clipsNow: Record<string, ProfileClips> = {};
+  // the selected face's video (preview loops; a check-in plays once)
+  const video = document.createElement('video');
+  video.muted = true;
+  video.playsInline = true;
+  let videoFor = '';                  // `${key}:${kind}` playing now
+  let wantCheckin: string | null = null;
+  let videoFrame = 0;
   // plain copies of the props, taken in the effect below (effects act on values, not reads)
   let people: ZonePerson[] = [];
   let me = '';
   const images = new Map<string, HTMLImageElement>();
 
   // ---------------------------------------------------------------- geometry
-  const screenOf = (c: Pt) => ({ x: focus.x + c.x + pan + slide, y: focus.y + c.y - scroll });
+  const screenOf = (c: Pt) => ({ x: focus.x + c.x + pan + slide, y: focus.y + c.y - scroll - stretch });
   const scaleOf = (c: Pt) => {
     const s = screenOf(c);
     return Math.max(MIN_SCALE, 1 - Math.hypot(s.x - slide - focus.x, s.y - focus.y) / SCALE_FACTOR);
@@ -99,6 +129,30 @@ export const AppleWatchGrid: Component<{
     return img.complete && img.naturalWidth ? img : null;
   };
 
+  // ---------------------------------------------------------------- the selected face's video
+  function pickVideo(key: string | null) {
+    const c = key ? clipsNow[key] : undefined;
+    const kind = key && wantCheckin === key && c?.checkin ? 'checkin' : c?.preview ? 'preview' : null;
+    const id = kind && key ? `${key}:${kind}` : '';
+    if (id === videoFor) return;
+    videoFor = id;
+    cancelAnimationFrame(videoFrame);
+    if (!id || !kind || !c) { video.removeAttribute('src'); video.load(); return; }
+    video.src = c[kind]!.url;
+    video.loop = kind === 'preview';
+    video.currentTime = 0;
+    video.play().catch(() => {});
+    const frame = () => {
+      draw(false);
+      if (videoFor === id && !video.ended) videoFrame = requestAnimationFrame(frame);
+    };
+    videoFrame = requestAnimationFrame(frame);
+  }
+  video.onended = () => {
+    // a check-in played once: back to the preview
+    if (wantCheckin) { wantCheckin = null; videoFor = ''; pickVideo(lastSelected); }
+  };
+
   /** notify = tell the parent which face is selected (only when the user moved the list) */
   function draw(notify = true) {
     if (!ctx) return;
@@ -118,7 +172,18 @@ export const AppleWatchGrid: Component<{
       ctx.arc(0, 0, RADIUS, 0, Math.PI * 2);
       ctx.fill();
       const img = c.person.avatar ? image(c.person.avatar) : null;
-      if (img) {
+      const playing = sel === c && videoFor.startsWith(`${c.person.key}:`) && video.readyState >= 2;
+      if (playing) {
+        ctx.save();
+        ctx.beginPath();
+        ctx.arc(0, 0, RADIUS, 0, Math.PI * 2);
+        ctx.clip();
+        const vw = video.videoWidth || 1, vh = video.videoHeight || 1;
+        const k = Math.max((RADIUS * 2) / vw, (RADIUS * 2) / vh);
+        ctx.scale(-1, 1); // recorded from the front camera: show it like a mirror
+        ctx.drawImage(video, (-vw * k) / 2, (-vh * k) / 2, vw * k, vh * k);
+        ctx.restore();
+      } else if (img) {
         ctx.save();
         ctx.beginPath();
         ctx.arc(0, 0, RADIUS, 0, Math.PI * 2);
@@ -134,18 +199,26 @@ export const AppleWatchGrid: Component<{
         ctx.fillText(c.person.name.charAt(0).toUpperCase(), 0, 3);
       }
       if (c.person.paid) {
-        // paid user: gold ring
-        ctx.strokeStyle = PAID.GOLD;
+        // paid user: white ring
+        ctx.strokeStyle = PAID.COLOR;
         ctx.lineWidth = 5;
         ctx.beginPath();
         ctx.arc(0, 0, RADIUS - 1, 0, Math.PI * 2);
         ctx.stroke();
       }
       if (sel === c) {
-        ctx.strokeStyle = 'rgba(255, 255, 255, 0.85)';
+        ctx.strokeStyle = SELECT_RING;
         ctx.lineWidth = 4;
         ctx.beginPath();
         ctx.arc(0, 0, RADIUS + 4, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+      if (clipsNow[c.person.key]?.checkin) {
+        // checked in today (31 hours): a green ring, like a story
+        ctx.strokeStyle = CHECKIN_RING;
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.arc(0, 0, RADIUS + 9, 0, Math.PI * 2);
         ctx.stroke();
       }
       if (c.person.key === me) {
@@ -171,11 +244,68 @@ export const AppleWatchGrid: Component<{
       ctx.fillRect(0, cssH - 48, cssW, 48);
     }
 
+    // pull-and-hold hint: "Keep holding · page 2" with a filling bar
+    if (pull) {
+      const target = pageNow + pull.dir;
+      const label = `Keep holding · page ${target + 1}`;
+      ctx.font = '600 12px Inter, -apple-system, sans-serif';
+      const w = Math.max(150, ctx.measureText(label).width + 28), h = 30;
+      const x = cssW / 2 - w / 2, y = pull.dir === 1 ? cssH - h - 10 : 8;
+      ctx.fillStyle = 'rgba(24, 24, 27, 0.95)';
+      ctx.strokeStyle = '#27272a';
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.roundRect(x, y, w, h, h / 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.save();
+      ctx.beginPath();
+      ctx.roundRect(x, y, w, h, h / 2);
+      ctx.clip();
+      ctx.fillStyle = 'rgba(250, 250, 250, 0.12)';
+      ctx.fillRect(x, y, w * pull.progress, h);
+      ctx.restore();
+      ctx.fillStyle = '#fafafa';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(label, cssW / 2, y + h / 2 + 0.5);
+    }
+
     const key = sel ? sel.person.key : null;
     if (key !== lastSelected) {
       lastSelected = key;
+      if (wantCheckin !== key) wantCheckin = null;
       if (notify) props.onSelect(key);
     }
+    pickVideo(key);
+  }
+
+  // ---------------------------------------------------------------- pull and hold = change page
+  const canPage = (dir: 1 | -1) => (dir === 1 ? pageNow < pages - 1 : pageNow > 0);
+  function setPull(dir: 1 | -1 | 0, amount: number) {
+    if (!dir || !canPage(dir) || amount < PULL_PX) {
+      if (pull) { pull = null; cancelAnimationFrame(pullFrame); }
+      return;
+    }
+    if (pull && pull.dir === dir) return; // already holding: the frame loop fills the bar
+    pull = { dir, since: performance.now(), progress: 0 };
+    const frame = (now: number) => {
+      if (!pull) return;
+      pull.progress = Math.min(1, (now - pull.since) / HOLD_MS);
+      draw(false);
+      if (pull.progress >= 1) return turnPage(pull.dir);
+      pullFrame = requestAnimationFrame(frame);
+    };
+    pullFrame = requestAnimationFrame(frame);
+  }
+  function turnPage(dir: 1 | -1) {
+    pull = null;
+    cancelAnimationFrame(pullFrame);
+    stretch = 0;
+    wheelPull = 0;
+    if (drag) drag.paged = true; // no second page turn until the finger lets go
+    arriveAtEnd = dir === -1;
+    props.onPage(pageNow + dir);
   }
 
   // ---------------------------------------------------------------- animation
@@ -219,14 +349,15 @@ export const AppleWatchGrid: Component<{
     cssH = Math.max(1, r.height);
     canvas.width = Math.round(cssW * dpr);
     canvas.height = Math.round(cssH * dpr);
-    focus = { x: cssW / 2, y: Math.min(RADIUS + 18, cssH / 2) };
+    focus = { x: cssW / 2, y: Math.min(RADIUS + TOP_ROOM, cssH / 2) };
   }
 
   function layout(keepScroll: boolean) {
     const pos = honeycomb(people.length);
     circles = people.map((person, i) => ({ ...pos[i], color: pastelFor(person.key), person }));
     maxScroll = circles.length ? circles[circles.length - 1].y : 0;
-    scroll = keepScroll ? clamp(scroll) : 0;
+    scroll = keepScroll ? clamp(scroll) : arriveAtEnd ? maxScroll : 0;
+    arriveAtEnd = false;
     if (!keepScroll) { pinned = null; pan = 0; }
   }
 
@@ -236,8 +367,9 @@ export const AppleWatchGrid: Component<{
   let lastPage = -1;
   let pageNow = 0;
   createEffect(
-    () => ({ page: props.page, dir: props.pageDir, list: props.people, myKey: props.myKey }),
-    ({ page, dir, list, myKey }) => {
+    () => ({ page: props.page, dir: props.pageDir, list: props.people, myKey: props.myKey, pages: props.pages }),
+    ({ page, dir, list, myKey, pages: count }) => {
+      pages = count;
       const firstChanged = (list[0]?.key ?? null) !== (people[0]?.key ?? null);
       people = list;
       me = myKey;
@@ -255,24 +387,48 @@ export const AppleWatchGrid: Component<{
     },
   );
 
+  // new clips (someone recorded or a clip ran out): redraw and pick the right video
+  createEffect(
+    () => props.clips,
+    (c) => { clipsNow = c; videoFor = ''; if (ctx) draw(false); },
+  );
+  // "Watch check-in": play the selected person's check-in once
+  let lastRequest = 0;
+  createEffect(
+    () => props.checkinRequest,
+    (n) => {
+      if (n === lastRequest) return;
+      lastRequest = n;
+      if (!lastSelected || !clipsNow[lastSelected]?.checkin) return;
+      wantCheckin = lastSelected;
+      videoFor = '';
+      if (ctx) draw(false);
+    },
+  );
+
   // ---------------------------------------------------------------- input
   let drag: {
-    id: number; x: number; y: number; start: number; startPan: number; moved: boolean; samples: { t: number; y: number }[];
+    id: number; x: number; y: number; start: number; startPan: number; moved: boolean; paged: boolean; samples: { t: number; y: number }[];
   } | null = null;
   const onDown = (e: PointerEvent) => {
     if (drag) return;
     cancelAnimationFrame(anim);
     slide = 0; fade = 1;
     canvas.setPointerCapture(e.pointerId);
-    drag = { id: e.pointerId, x: e.clientX, y: e.clientY, start: scroll, startPan: pan, moved: false, samples: [{ t: performance.now(), y: e.clientY }] };
+    drag = { id: e.pointerId, x: e.clientX, y: e.clientY, start: scroll, startPan: pan, moved: false, paged: false, samples: [{ t: performance.now(), y: e.clientY }] };
   };
   const onMove = (e: PointerEvent) => {
     if (!drag || e.pointerId !== drag.id) return;
     const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
     if (!drag.moved && Math.abs(dx) + Math.abs(dy) > 6) { drag.moved = true; pinned = null; }
     if (!drag.moved) return;
-    scroll = clamp(drag.start - dy);
-    pan = clampPan(drag.startPan + dx); // a little sideways, it stays where you leave it
+    const raw = drag.start - dy;
+    scroll = clamp(raw);
+    pan = clampPan(drag.startPan + dx); // sideways, it stays where you leave it
+    // past the end: stretch a little, and holding there turns the page
+    const over = raw > maxScroll ? raw - maxScroll : raw < 0 ? raw : 0;
+    stretch = Math.sign(over) * Math.min(48, Math.abs(over) * 0.35);
+    if (!drag.paged) setPull(over > 0 ? 1 : over < 0 ? -1 : 0, Math.abs(over));
     const now = performance.now();
     drag.samples.push({ t: now, y: e.clientY });
     while (drag.samples.length > 2 && now - drag.samples[0].t > 100) drag.samples.shift();
@@ -282,6 +438,8 @@ export const AppleWatchGrid: Component<{
     if (!drag || e.pointerId !== drag.id) return;
     const d = drag;
     drag = null;
+    setPull(0, 0);
+    if (stretch) { const s0 = stretch; animate(220, (t) => { stretch = s0 * (1 - t); }); }
     if (!d.moved) {
       // tap: select that face and bring its row up to the top
       const r = canvas.getBoundingClientRect();
@@ -307,8 +465,20 @@ export const AppleWatchGrid: Component<{
     const k = e.deltaMode === 1 ? 32 : 1;
     cancelAnimationFrame(anim);
     slide = 0; fade = 1;
-    scroll = clamp(scroll + e.deltaY * k);
+    const raw = scroll + e.deltaY * k;
+    scroll = clamp(raw);
     pan = clampPan(pan - e.deltaX * k); // trackpads scroll sideways too
+    // keep scrolling past the end = change page
+    const over = raw > maxScroll ? raw - maxScroll : raw < 0 ? raw : 0;
+    if (over && Math.sign(over) === Math.sign(wheelPull || over)) wheelPull += over;
+    else wheelPull = 0;
+    clearTimeout(wheelTimer);
+    wheelTimer = window.setTimeout(() => { wheelPull = 0; pull = null; draw(false); }, 350);
+    const dir = wheelPull > 0 ? 1 : -1;
+    if (wheelPull && canPage(dir)) {
+      pull = { dir, since: 0, progress: Math.min(1, Math.abs(wheelPull) / WHEEL_PULL) };
+      if (pull.progress >= 1) { clearTimeout(wheelTimer); turnPage(dir); return; }
+    }
     draw();
   };
 
@@ -323,6 +493,11 @@ export const AppleWatchGrid: Component<{
     ro.observe(canvas);
     return () => {
       cancelAnimationFrame(anim);
+      cancelAnimationFrame(pullFrame);
+      cancelAnimationFrame(videoFrame);
+      clearTimeout(wheelTimer);
+      video.pause();
+      video.removeAttribute('src');
       canvas.removeEventListener('wheel', onWheel);
       ro.disconnect();
     };

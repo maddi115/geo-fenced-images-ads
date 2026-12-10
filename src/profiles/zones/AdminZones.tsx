@@ -5,6 +5,7 @@ import {
 import { PROFILE_ZONES } from '../../app/config';
 import { markSignedUp } from '../../identity/profile';
 import { memberActions } from '../members/members-store';
+import { tipActions } from '../../payments/tips-store';
 import './admin-zones.css';
 
 // Admin only: draw, name and delete profile zones. Shown when this browser's key is an
@@ -146,6 +147,13 @@ export const AdminZones: Component = () => {
               Fill zones with demo profiles
             </button>
             <button class="admin-btn" onClick={clearDemo} disabled={demoBusy()}>Remove demo</button>
+            <button
+              class="admin-btn"
+              onClick={() => { tipActions.testTipToMe(myKey()); setDemoNote('Test tip sent to you: open a zone to see the notice.'); }}
+              title="See what a free user sees when someone tips them"
+            >
+              Send me a test tip
+            </button>
           </div>
           <Show when={demoNote()}>
             <div class="admin-message">{demoNote()}</div>

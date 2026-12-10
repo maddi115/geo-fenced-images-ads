@@ -1,13 +1,13 @@
-/* Profiles view: the look of proximity-profiles-solid (black, dark gray cards, thin borders,
-   5px corners, Inter). Colors are the original hsl values. */
+/* Profiles view: the layout of proximity-profiles-solid in the shadcn black look
+   (zinc colors from app/base.css: --ui-bg, --ui-muted, --ui-border, --ui-fg, --ui-muted-fg). */
 
 .profiles-overlay {
   position: fixed;
   inset: 0;
   z-index: 2500; /* above the panel, buttons and stats; below the checkout modal (3000) */
   overflow: hidden;
-  background: #000;
-  color: hsl(0, 0%, 90%);
+  background: var(--ui-bg);
+  color: var(--ui-fg);
   font: 14px/1.4 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
   /* grows out of the tapped spot (--x, --y) until it reaches the farthest corner (--r) */
   clip-path: circle(0px at var(--x) var(--y));
@@ -62,32 +62,32 @@
   align-items: center;
   gap: 2px;
   padding: 6px 12px 6px 6px;
-  border-radius: 5px;
-  background: hsl(0, 0%, 12%);
-  border: 1px solid hsl(0, 0%, 18%);
-  color: hsl(0, 0%, 90%);
+  border-radius: 6px;
+  background: var(--ui-muted);
+  border: 1px solid var(--ui-border);
+  color: var(--ui-fg);
   font-family: inherit;
   font-size: 13px;
   font-weight: 500;
   cursor: pointer;
   transition: all 0.15s ease;
 }
-.profiles-back:hover { background: hsl(0, 0%, 15%); border-color: hsl(0, 0%, 22%); }
+.profiles-back:hover { background: var(--ui-accent); border-color: #3f3f46; }
 .profiles-page-label {
   flex: none;
   align-self: center;
   margin-bottom: 6px;
   padding: 4px 12px;
   border-radius: 999px;
-  border: 1px solid hsl(0, 0%, 18%);
-  background: hsl(0, 0%, 8%);
-  color: hsl(0, 0%, 80%);
+  border: 1px solid var(--ui-border);
+  background: var(--ui-muted);
+  color: #d4d4d8;
   font-size: 12px;
   font-weight: 600;
   white-space: nowrap;
 }
 
-/* notification: dynamic island (original compact mode), inside the box under the red bar */
+/* notification: dynamic island (original compact mode), inside the box under the zone name */
 .sheet-island {
   align-self: center;
   flex: none;
@@ -99,7 +99,7 @@
   min-height: 34px;
   max-width: 220px;
   background: #000;
-  border: 1px solid hsl(0, 0%, 15%);
+  border: 1px solid var(--ui-accent);
   border-radius: 999px;
   box-shadow: inset 0 1px 2px rgba(255, 255, 255, 0.05), 0 4px 16px rgba(0, 0, 0, 0.6), 0 2px 8px rgba(0, 0, 0, 0.4);
 }
@@ -135,24 +135,24 @@
   justify-content: center;
   gap: 12px;
 }
-.profiles-empty-ring { width: 110px; height: 110px; border-radius: 50%; border: 2px dashed hsl(0, 0%, 25%); }
-.profiles-empty-text { color: hsl(0, 0%, 60%); font-weight: 500; }
+.profiles-empty-ring { width: 110px; height: 110px; border-radius: 50%; border: 2px dashed #3f3f46; }
+.profiles-empty-text { color: var(--ui-muted-fg); font-weight: 500; }
 
 .aw-pager { flex: none; display: flex; align-items: center; justify-content: center; gap: 6px; padding: 6px 0 8px; }
 .aw-pager-number {
   min-width: 34px;
   height: 32px;
   padding: 0 10px;
-  border-radius: 5px;
-  border: 1px solid hsl(0, 0%, 18%);
-  background: hsl(0, 0%, 11%);
-  color: hsl(0, 0%, 90%);
+  border-radius: 6px;
+  border: 1px solid var(--ui-border);
+  background: var(--ui-muted);
+  color: var(--ui-fg);
   font-family: inherit;
   font-size: 13px;
   font-weight: 600;
   cursor: pointer;
 }
-.aw-pager-number.active { background: hsl(0, 0%, 95%); border-color: hsl(0, 0%, 95%); color: #000; }
+.aw-pager-number.active { background: var(--ui-primary); border-color: var(--ui-primary); color: var(--ui-primary-fg); }
 
 /* ---------- the box: 400 x 260 (taller only for welcome, sign-up, edit) ---------- */
 .sheet {
@@ -160,10 +160,10 @@
   width: min(400px, calc(100dvw - 16px));
   height: 260px;
   margin: 0 auto;
-  border: 1px solid hsl(0, 0%, 18%);
+  border: 1px solid var(--ui-border);
   border-bottom: 0;
-  border-radius: 5px 5px 0 0;
-  background: #000;
+  border-radius: 6px 5px 0 0;
+  background: var(--ui-bg);
   overflow: hidden;
   transition: height 300ms cubic-bezier(0.4, 0, 0.2, 1);
 }
@@ -178,40 +178,37 @@
   gap: 8px;
 }
 
-/* red "Live at USC ZONE" bar at the top of the box */
-.sheet-live {
+/* the zone's name at the top of the box: quiet, no red, no dot */
+.sheet-zone {
   flex: none;
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 7px;
-  height: 26px;
-  padding: 0 10px;
-  border-radius: 5px;
-  background: #dc2626;
-  color: #fff;
-  font-size: 13px;
-  font-weight: 700;
-  letter-spacing: 0.02em;
+  gap: 6px;
+  height: 22px;
+  color: var(--ui-muted-fg);
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: 0.01em;
   white-space: nowrap;
   overflow: hidden;
-  text-overflow: ellipsis;
 }
-.sheet-live-dot { width: 7px; height: 7px; flex: none; border-radius: 50%; background: #fff; animation: island-fade 2s ease-in-out infinite; }
+.sheet-zone svg { flex: none; opacity: 0.8; }
+.sheet-zone-name { overflow: hidden; text-overflow: ellipsis; }
 .sheet.tall .sheet-scroll { padding: 16px 16px max(16px, env(safe-area-inset-bottom)); gap: 12px; }
 .sheet-scroll::-webkit-scrollbar { width: 6px; }
 .sheet-scroll::-webkit-scrollbar-thumb { background: rgba(255, 255, 255, 0.2); border-radius: 3px; }
 
-/* selected profile + Followings / Messages (gold edge for paid users) */
+/* selected profile + Followings / Messages (white edge for paid users) */
 .sheet-row {
   display: flex;
   align-items: center;
   gap: 10px;
   min-height: 56px;
   padding: 6px 8px;
-  background: hsl(0, 0%, 11%);
-  border: 1px solid hsl(0, 0%, 18%);
-  border-radius: 5px;
+  background: var(--ui-muted);
+  border: 1px solid var(--ui-border);
+  border-radius: 6px;
 }
 .sheet-card {
   display: flex;
@@ -219,16 +216,16 @@
   gap: 10px;
   padding: 8px 10px;
   min-width: 0;
-  background: hsl(0, 0%, 11%);
-  border: 1px solid hsl(0, 0%, 18%);
-  border-radius: 5px;
+  background: var(--ui-muted);
+  border: 1px solid var(--ui-border);
+  border-radius: 6px;
 }
 .sheet-avatar {
   width: 42px;
   height: 42px;
   flex: none;
   border-radius: 9999px;
-  border: 2px solid hsl(0, 0%, 18%);
+  border: 2px solid var(--ui-border);
   overflow: hidden;
   display: flex;
   align-items: center;
@@ -239,9 +236,9 @@
 }
 .sheet-avatar img { width: 100%; height: 100%; object-fit: cover; }
 .sheet-card-text { flex: 1; min-width: 0; }
-.sheet-card-name { display: flex; align-items: center; gap: 6px; font-weight: 600; font-size: 14px; color: hsl(0, 0%, 95%); min-width: 0; }
+.sheet-card-name { display: flex; align-items: center; gap: 6px; font-weight: 600; font-size: 14px; color: var(--ui-fg); min-width: 0; }
 .sheet-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.sheet-card-bio { font-size: 12px; color: hsl(0, 0%, 60%); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sheet-card-bio { font-size: 12px; color: var(--ui-muted-fg); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .sheet-you {
   flex: none;
   font-size: 10px;
@@ -254,10 +251,10 @@
 .sheet-nav { flex: none; display: flex; flex-direction: column; gap: 4px; }
 .sheet-nav-btn {
   padding: 3px 8px;
-  border-radius: 5px;
-  background: hsl(0, 0%, 12%);
-  border: 1px solid hsl(0, 0%, 18%);
-  color: hsl(0, 0%, 90%);
+  border-radius: 6px;
+  background: var(--ui-muted);
+  border: 1px solid var(--ui-border);
+  color: var(--ui-fg);
   font-family: inherit;
   font-size: 11px;
   font-weight: 500;
@@ -266,7 +263,7 @@
 .sheet-nav-btn:disabled { opacity: 0.5; cursor: not-allowed; }
 
 /* row 2: actions (original look, smaller), greyed until payments + the server */
-.sheet-actions { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+.sheet-actions { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
 .sheet-action {
   position: relative;
   display: inline-flex;
@@ -275,25 +272,25 @@
   gap: 5px;
   height: 36px;
   padding: 0 6px;
-  background: hsl(0, 0%, 11%);
-  border: 1px solid hsl(0, 0%, 18%);
-  border-radius: 5px;
-  color: hsl(0, 0%, 90%);
+  background: var(--ui-muted);
+  border: 1px solid var(--ui-border);
+  border-radius: 6px;
+  color: var(--ui-fg);
   font-family: inherit;
   font-size: 12px;
   font-weight: 500;
 }
 .sheet-action:disabled { opacity: 0.5; cursor: not-allowed; }
 .sheet-emoji { font-size: 15px; line-height: 1; }
-.sheet-cost { font-size: 11px; color: hsl(0, 0%, 60%); font-weight: 500; }
+.sheet-cost { font-size: 11px; color: var(--ui-muted-fg); font-weight: 500; }
 .sheet-soon {
   position: absolute;
   top: -6px;
   right: 4px;
   padding: 0 4px;
   border-radius: 3px;
-  background: hsl(0, 0%, 18%);
-  color: hsl(0, 0%, 75%);
+  background: var(--ui-border);
+  color: #d4d4d8;
   font-size: 8px;
   font-weight: 700;
   line-height: 12px;
@@ -307,19 +304,19 @@
   flex: 1;
   height: 36px;
   padding: 0 12px;
-  border-radius: 5px;
-  background: hsl(0, 0%, 11%);
-  border: 1px solid hsl(0, 0%, 18%);
-  color: hsl(0, 0%, 90%);
+  border-radius: 6px;
+  background: var(--ui-muted);
+  border: 1px solid var(--ui-border);
+  color: var(--ui-fg);
   font-family: inherit;
   font-size: 13px;
-  font-weight: 600;
+  font-weight: 500;
   cursor: pointer;
   transition: all 0.15s ease;
 }
-.sheet-btn:hover:not(:disabled) { background: hsl(0, 0%, 14%); border-color: hsl(0, 0%, 22%); }
-.sheet-btn.primary { background: hsl(0, 0%, 95%); border-color: hsl(0, 0%, 95%); color: #000; }
-.sheet-btn.primary:hover:not(:disabled) { background: #fff; border-color: #fff; }
+.sheet-btn:hover:not(:disabled) { background: var(--ui-accent); border-color: #3f3f46; }
+.sheet-btn.primary { background: var(--ui-primary); border-color: var(--ui-primary); color: var(--ui-primary-fg); }
+.sheet-btn.primary:hover:not(:disabled) { opacity: 0.9; }
 .sheet-btn:disabled { opacity: 0.5; cursor: not-allowed; }
 .sheet-btn.wide { width: 100%; flex: none; }
 
@@ -336,8 +333,8 @@
   margin-top: 4px;
   padding: 12px 44px;
   background: none;
-  border: 1px solid hsl(0, 0%, 18%);
-  border-radius: 5px;
+  border: 1px solid var(--ui-border);
+  border-radius: 6px;
   color: #c9c9c9;
   font-family: inherit;
   font-size: 16px;
@@ -345,13 +342,13 @@
   cursor: pointer;
   transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
 }
-.welcome-enter:hover { background: hsl(0, 0%, 15%); border-color: hsl(0, 0%, 22%); transform: translateY(-2px); }
-.welcome-enter:active { background: hsl(0, 0%, 10%); transform: none; }
+.welcome-enter:hover { background: var(--ui-accent); border-color: #3f3f46; transform: translateY(-2px); }
+.welcome-enter:active { background: var(--ui-muted); transform: none; }
 
 /* ---------- sign up + profile form ---------- */
 .signup { display: flex; flex-direction: column; gap: 12px; }
-.signup-title { font-size: 17px; font-weight: 700; color: hsl(0, 0%, 95%); }
-.signup-text { color: hsl(0, 0%, 60%); }
+.signup-title { font-size: 17px; font-weight: 700; color: var(--ui-fg); }
+.signup-text { color: var(--ui-muted-fg); }
 
 .pf { display: flex; flex-direction: column; gap: 10px; }
 .pf-row { display: flex; gap: 14px; align-items: center; }
@@ -361,7 +358,7 @@
   height: 72px;
   flex: none;
   border-radius: 50%;
-  border: 2px solid hsl(0, 0%, 18%);
+  border: 2px solid var(--ui-border);
   overflow: hidden;
   display: flex;
   align-items: center;
@@ -374,21 +371,21 @@
 .pf-photo img { width: 100%; height: 100%; object-fit: cover; }
 .pf-photo input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
 .pf-fields { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 6px; }
-.pf-label { font-size: 12px; font-weight: 600; color: hsl(0, 0%, 75%); }
-.pf-muted { font-weight: 400; color: hsl(0, 0%, 50%); font-size: 12px; }
+.pf-label { font-size: 12px; font-weight: 600; color: #d4d4d8; }
+.pf-muted { font-weight: 400; color: #71717a; font-size: 12px; }
 .pf-input {
   width: 100%;
   padding: 9px 10px;
-  border-radius: 5px;
-  border: 1px solid hsl(0, 0%, 18%);
-  background: hsl(0, 0%, 9%);
+  border-radius: 6px;
+  border: 1px solid var(--ui-border);
+  background: transparent;
   color: #fff;
   font: inherit;
 }
-.pf-input:focus { outline: none; border-color: hsl(0, 0%, 35%); }
+.pf-input:focus { outline: 2px solid var(--ui-ring); outline-offset: 1px; border-color: var(--ui-border); }
 .pf-bio { resize: none; }
 .pf-photo-actions { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
-.pf-link { background: none; border: 0; padding: 0; color: hsl(0, 0%, 80%); text-decoration: underline; font: inherit; font-size: 12px; cursor: pointer; }
+.pf-link { background: none; border: 0; padding: 0; color: #d4d4d8; text-decoration: underline; font: inherit; font-size: 12px; cursor: pointer; }
 .pf-preview { margin-top: -4px; }
 .pf-error { color: #f87171; font-size: 13px; }
 .pf-buttons { display: flex; gap: 8px; }
@@ -407,7 +404,86 @@
   .welcome-enter { padding: 11px 38px; font-size: 15px; }
 }
 
-/* ---------- paid users: gold accent (PAID.GOLD) ---------- */
-.sheet-row.paid { border-color: rgba(245, 197, 66, 0.55); box-shadow: inset 0 0 0 1px rgba(245, 197, 66, 0.15); }
-.sheet-avatar.paid { border-color: #f5c542; }
-.island-face.paid { border-color: #f5c542; }
+/* ---------- paid users: white accent (PAID.COLOR) ---------- */
+.sheet-row.paid { border-color: rgba(255, 255, 255, 0.55); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.15); }
+.sheet-avatar.paid { border-color: #ffffff; }
+.island-face.paid { border-color: #ffffff; }
+
+/* check-in today: green ring on the face, a "Checked in today" line you can tap to watch it */
+.sheet-avatar.checked { box-shadow: 0 0 0 2px var(--ui-bg), 0 0 0 4px #34d399; }
+.sheet-checkin {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  max-width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: #34d399;
+  font: 500 12px/1.4 var(--ui-font);
+  cursor: pointer;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.sheet-checkin:hover { text-decoration: underline; }
+.sheet-checkin-play { font-size: 9px; }
+.sheet-action:not(:disabled) { cursor: pointer; }
+.sheet-action:not(:disabled):hover { background: var(--ui-accent); }
+
+/* free user with tips waiting: sign in with Google to get paid (free) */
+.sheet-payout {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 10px;
+  border-radius: 6px;
+  border: 1px solid var(--ui-border);
+  background: var(--ui-muted);
+  font-size: 12px;
+  color: var(--ui-fg);
+}
+.sheet-payout span { flex: 1; min-width: 0; }
+.sheet-payout .sheet-btn { flex: none; height: 30px; font-size: 12px; padding: 0 10px; }
+
+/* preview video in the profile form */
+.pf-clip { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.pf-clip .sheet-btn { flex: none; }
+.pf-clip-video { width: 48px; height: 48px; border-radius: 50%; object-fit: cover; background: var(--ui-muted); transform: scaleX(-1); }
+
+/* tip dialog */
+.tip-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 2800; /* below the test checkout (3000) */
+  background: rgba(0, 0, 0, 0.7);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 12px;
+}
+.tip-card { width: min(320px, 100%); padding: 16px; display: flex; flex-direction: column; gap: 12px; }
+.tip-head { display: flex; align-items: center; gap: 10px; }
+.tip-head .ui-muted { font-size: 12px; }
+.tip-face {
+  width: 40px;
+  height: 40px;
+  flex: none;
+  border-radius: 50%;
+  border: 2px solid var(--ui-border);
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: rgba(0, 0, 0, 0.72);
+  font-weight: 700;
+}
+.tip-face img { width: 100%; height: 100%; object-fit: cover; }
+.tip-face.paid { border-color: #ffffff; }
+.tip-title { font-weight: 600; font-size: 16px; }
+.tip-amounts { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.tip-note { font-size: 12px; }
+.tip-buttons { display: flex; gap: 8px; }
+.tip-buttons .ui-btn.wide { flex: 1; width: auto; }
+.tip-done { font-weight: 600; font-size: 18px; }

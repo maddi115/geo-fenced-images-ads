@@ -9,7 +9,7 @@ export const MemberSchema = z.object({
   name: z.string().min(1).max(24),
   avatar: z.string().startsWith('data:image/').max(PROFILE.AVATAR_MAX_CHARS).nullable(),
   bio: z.string().max(PROFILE.BIO_MAX),
-  // has a paid account (gold look). A TEST flag for now: the server will confirm real payments.
+  // has a paid account (white look). A TEST flag for now: the server will confirm real payments.
   paid: z.boolean(),
   joinedAt: z.number().int().nonnegative(),
   expiresAt: z.number().int().nonnegative(),
@@ -17,6 +17,9 @@ export const MemberSchema = z.object({
 });
 
 export type Member = z.infer<typeof MemberSchema>;
+
+/** expiresAt for a joined profile that stays until its owner leaves */
+export const STAYS = Number.MAX_SAFE_INTEGER;
 export type UnsignedMember = Omit<Member, 'sig'>;
 
 /** The exact text a person signs when joining. Changing any field breaks the signature. */

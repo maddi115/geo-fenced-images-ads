@@ -17,11 +17,12 @@ export const BUBBLE = {
   GAP_ABOVE_MARKER: 16,
 } as const;
 
+// Comment length: free red pixels get 50 letters, paid posts 70
 export const COMMENT = {
   CHAR_LIMIT: 70,
-  CHAR_WARNING_THRESHOLD: 51,
-  CHAR_DANGER_THRESHOLD: 66,
+  FREE_CHAR_LIMIT: 50,
 } as const;
+export const COMMENT_LIMIT = { pixel: COMMENT.FREE_CHAR_LIMIT, icon: COMMENT.CHAR_LIMIT, zone: COMMENT.CHAR_LIMIT } as const;
 
 export const MAP_CONFIG = {
   initialZoom: 13,
@@ -63,14 +64,16 @@ export const PRICES = {
 
 // How long each post stays on the map. This is locked inside the post's signature,
 // so nobody can make a post last longer.
+// A paid ad (icon or zone image) placed on top of older free red pixels deletes them
+// (posts/takeover.ts).
 const HOUR = 60 * 60 * 1000;
 export const LIFETIME_MS = {
-  pixel: 24 * HOUR, // free red pixel: 24 hours
+  pixel: 14 * 24 * HOUR, // free red pixel: 14 days
   icon: 4 * 24 * HOUR, // $3 icon: 4 days
   zone: 7 * 24 * HOUR, // $5 zone image: 7 days
 } as const;
 
-export const LIFETIME_LABEL = { pixel: '24h', icon: '4 days', zone: '7 days' } as const;
+export const LIFETIME_LABEL = { pixel: '14 days', icon: '4 days', zone: '7 days' } as const;
 
 // Spam protection
 export const TRUST = {
@@ -97,7 +100,8 @@ export const PROFILE_ZONES = {
   FILE: 'profile-zones.json', // in public/; the server will replace this file later
   NAME_MAX: 32,
   PER_PAGE: 13,      // profiles per page in the profiles view
-  JOIN_HOURS: 4,     // a joined profile leaves the zone on its own after this long
+  // a joined profile stays until you leave (free profiles are forever; paid accounts
+  // still follow the 24-hour rule in PAID)
 } as const;
 
 // "Sign up with Google": paste your OAuth Client ID here (Google Cloud Console ->
@@ -105,10 +109,27 @@ export const PROFILE_ZONES = {
 // Empty = the Google button is hidden and people sign up with a name + photo.
 export const GOOGLE_CLIENT_ID = '';
 
+// Video clips on profiles (kept on this device until the server exists):
+//   preview: up to 5 seconds, plays when someone looks at your profile, stays 5 days
+//   check-in: a 3-second "I'm here today" clip, stays 31 hours, marked for everyone
+export const CLIPS = {
+  PREVIEW_SECONDS: 5,
+  PREVIEW_DAYS: 5,
+  CHECKIN_SECONDS: 3,
+  CHECKIN_HOURS: 31,
+  MAX_MB: 12,
+} as const;
+
+// Tips: paid users can tip anyone. Free users get paid by signing in with Google;
+// receiving is free. PLACEHOLDER until payments (Stripe) and the server.
+export const TIPS = {
+  AMOUNTS: [100, 500, 1000], // cents: $1, $5, $10
+} as const;
+
 // Paid accounts: a separate login (Google) for people who buy things. PLACEHOLDER for now:
 // "Sign in with Google" pretends and makes a TEST account on this device.
 // If a paid account buys nothing within DELETE_AFTER_HOURS, it is deleted.
 export const PAID = {
   DELETE_AFTER_HOURS: 24,
-  GOLD: '#f5c542', // the accent that marks paid users everywhere
+  COLOR: '#ffffff', // white: the accent that marks paid users everywhere (ring, badge, edge, button)
 } as const;

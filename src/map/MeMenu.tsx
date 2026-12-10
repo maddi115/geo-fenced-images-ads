@@ -1,5 +1,5 @@
 // "Me" on the map: your free profile (name + photo shown on your posts), your paid
-// account status, and your posts. Opens from your photo in the top-left corner.
+// account status, and your posts. Opens from your photo, left of the paid login at the bottom.
 import { Component, Show, createSignal } from 'solid-js';
 import { PROFILE } from '../app/config';
 import { username, avatar, setName, setAvatarFile, removeAvatar, shortName, avatarColor } from '../identity/profile';
@@ -34,7 +34,7 @@ export const MeMenu: Component = () => {
   };
 
   return (
-    <Popover label={<MeFace size={30} />} title="Me: your name, photo and account" buttonClass="ui-btn secondary me-btn">
+    <Popover label={<MeFace size={30} />} title="Me: your name, photo and account" buttonClass="ui-btn secondary me-btn" up>
       <div class="me-menu">
         <div class="me-head">
           <label class="me-photo" title="Change photo">

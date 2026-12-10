@@ -4,9 +4,12 @@ A map where people post on real places:
 
 | Post type | Price | What it is |
 |---|---|---|
-| Red pixel | Free | A red pixel + a comment |
-| Custom icon | $3 (test mode) | Your uploaded image at 225px + a comment |
-| Zone image | $5 (test mode) | Your image filling an area you draw + a comment |
+| Red pixel | Free | A red pixel + a comment (up to 50 letters), stays **14 days** |
+| Custom icon | $3 (test mode) | Your uploaded image at 225px + a comment (up to 70), stays 4 days. Always shows your photo and the cross streets above it |
+| Zone image | $5 (test mode) | Your image filling an area you draw + a comment (up to 70), stays 7 days |
+
+**Ads take over free posts:** a custom icon or zone image placed on top of older free red
+pixels deletes them (`src/posts/takeover.ts`). Step 4 of "+ Post" tells you how many.
 
 The map engine is written from scratch in **C++ compiled to WebAssembly**, drawing with
 **WebGPU** (WebGL2 fallback). There is no Leaflet, no MapLibre, and no Google Maps code.
@@ -89,10 +92,8 @@ The screen is almost just the map:
 
 | Where | What |
 |---|---|
-| Top-left | **Me** (your photo): change name and photo, your paid account, your posts + Clear all. **⚙ Admin** next to it, only for admins (or `?admin`) |
-| Top-right | **Paid login** |
-| Bottom-middle | **+ Post** |
-| Bottom-right | **◎** my location (long-press turns it off) |
+| Bottom-middle, close together | **Me** (your photo: name, photo, paid account, your posts) · **Paid login** · **+ Post** · **◎** my location (long-press turns it off) |
+| Top-left | **⚙ Admin**, only for admins (or `?admin`). It stays open while you draw and name a zone |
 
 **+ Post** walks you through 4 steps, with "Step X of 4" on top and Back / Next at the bottom:
 
@@ -111,13 +112,29 @@ Then the map flies to your post and shows "Posted ✓". The stats box only shows
 Purple areas only the admin can add, around busy places. Tap one and a black full-screen
 profiles view grows out of the spot you tapped (the look of proximity-profiles-solid):
 - a top bar: ‹ Map and the paid login
-- the Apple Watch grid: you top center, scroll down for everyone else, drag a little left and
-  right to see the side faces; the face near the top is the selected one; page numbers under it
+- the Apple Watch grid: you top center, scroll down for everyone else, drag left and right
+  to see the side faces; the face near the top is the selected one; page numbers under it
+- **pull and hold to change page:** pull past the bottom and hold = next page, past the top
+  and hold = previous page ("Keep holding · page 2" fills up). With a mouse wheel, keep
+  scrolling past the end.
 - the page label right above the box ("Page 1 of 2 · 13 per page · 1–13 of 26 people")
-- the 400 × 260 box: red "Live at USC ZONE" bar, the notification, the selected profile,
-  Pulse / Reveal / Follow (greyed out until payments + the server), Join / Leave / Edit.
-  It grows for the Welcome screen, sign-up and editing.
-- paid users stand out with a gold ring and a ★ PAID badge
+- the 400 × 260 box: the zone's name (quiet, no red), the notification, the selected profile,
+  💸 Tip, Pulse / Reveal / Follow (greyed out until payments + the server), Join / Leave /
+  Edit / Check in. It grows for the Welcome screen, sign-up and editing.
+- paid users stand out in white: the ring, the ★ PAID badge, the card edge and the paid login
+
+**Free profiles stay as long as you want** (until you press Leave zone). Only paid accounts
+have the 24-hour rule.
+
+**Video clips** (kept on your device until the server exists):
+- **Preview video:** up to 5 seconds, stays 5 days. Add it in Edit profile (record with the
+  camera, it stops by itself, or upload). It plays in your face when someone selects you.
+- **Check in:** a 3-second "I'm here today" clip, stays 31 hours. Your face gets a green ring
+  and your profile says "● Checked in today · 2h ago ▶" (tap it to watch).
+
+**Tips** (placeholder, test money): a paid user can tip anyone ($1, $5, $10). A free user who
+gets a tip sees "Sign in with Google to get paid"; receiving is free, they never pay anything.
+In `npm run dev`, the Admin card has **Send me a test tip** to see that notice.
 
 First visit shows the Welcome screen, then a free sign-up (name + photo), a bio and join. Esc, the Map button or the phone's back button close it.
 

@@ -45,6 +45,7 @@ geo-fenced-images-ads/
     │   ├── post-signing.ts  signing, anti-spam puzzle, checks, rate limit
     │   ├── posts-store.ts   posts + the draft, all post actions
     │   ├── local-posts.ts   saving in this browser
+    │   ├── takeover.ts      ads delete the older free pixels under them
     │   ├── flow/            making a post, one question per screen:
     │   │   ├── PostFlow.tsx   "+ Post" button → Step X of 4, Back / Next, the "Posted ✓" toast
     │   │   ├── steps.ts       the 4 steps and the 3 kinds
@@ -53,19 +54,23 @@ geo-fenced-images-ads/
     ├── profiles/          profile zones and the profiles view
     │   ├── people.ts        who is in a zone (joined profiles + posters)
     │   ├── zones/           zone-types.ts, zones-store.ts, AdminZones.tsx, admin-zones.css
-    │   ├── members/         member-types.ts, members-store.ts (joined profiles)
+    │   ├── members/         member-types.ts, members-store.ts (joined profiles, stay until you leave)
+    │   ├── clips/           video clips: clip-types.ts, clips-store.ts (IndexedDB on this device),
+    │   │                    ClipRecorder.tsx (camera, stops at 5 s / 3 s, or upload), clips.css
     │   └── view/            ProfilesOverlay (Map + paid login, page label), AppleWatchGrid
-    │                        (scroll + a little sideways), Pager (numbers), ProfileSheet (the
-    │                        400 x 260 box), SignUp (free), ProfileForm, Face, look.ts, profiles.css
+    │                        (scroll, sideways, pull-and-hold paging, plays the preview video),
+    │                        Pager (numbers), ProfileSheet (the 400 x 260 box), TipDialog,
+    │                        SignUp (free), ProfileForm (+ preview video), Face, look.ts, profiles.css
     ├── identity/          you (free): keys.ts (signing key), profile.ts (name, photo, bio),
     │                      google.ts (Google sign-in, used by the paid login)
-    ├── paid-user/         paid accounts (separate login, gold look):
+    ├── paid-user/         paid accounts (separate login, white look):
     │   ├── paid-types.ts    what a paid account looks like
     │   ├── paid-store.ts    sign in (placeholder Google), sign out, 24-hour rule, "bought"
     │   ├── PaidLogin.tsx    "Paid login" button (map + zone page) and the disclaimer popup
-    │   ├── PaidBadge.tsx    the gold ★ PAID badge
+    │   ├── PaidBadge.tsx    the white ★ PAID badge
     │   └── paid-user.css
-    ├── payments/          checkout.ts + CheckoutModal.tsx + checkout.css (test mode)
+    ├── payments/          checkout.ts + CheckoutModal.tsx + checkout.css (test mode),
+    │                      tips-store.ts (tips + "sign in with Google to get paid", placeholder)
     ├── shared/            images/ (JPEG XL, resize), work/ (anti-spam puzzle worker), dev-log.ts
     └── dev/               demo-profiles.ts (only in npm run dev)
 ```
@@ -90,7 +95,8 @@ posts-store, members-store, the profile box → paid-user/paid-store (is this pe
 - **A post:** "+ Post" → 1 What kind → 2 Where → 3 Say something → 4 Check (posts/flow/) →
   `posts-store.submit()` signs it and solves the anti-spam puzzle →
   (paid: test checkout) → `receivePosts()` checks it like any incoming post → saved
-  (`local-posts.ts`) → MapScreen sends posts to the C++ engine, which draws them.
+  (`local-posts.ts`) → MapScreen sends posts to the C++ engine, which draws them. An ad placed
+  on older free pixels removes them (`takeover.ts`), the same way on every device.
 - **A profile zone:** admin draws it (AdminZones → engine drawing tool) → `zones-store`
   signs it with the admin key → saved in this browser → "Copy zones file" →
   `public/profile-zones.json` → every visitor loads it and checks the admin signature.
@@ -99,7 +105,7 @@ posts-store, members-store, the profile box → paid-user/paid-store (is this pe
 - **Paid account:** "Paid login" → popup with the disclaimer → `paid-store.signIn()` (placeholder
   Google, TEST account) → 24-hour countdown starts. A paid post (custom icon, zone image) needs
   it and calls `markBought()`, which stops the countdown. No purchase in 24 h = deleted.
-  Joined profiles carry a signed `paid` flag, so paid users get the gold look.
+  Joined profiles carry a signed `paid` flag, so paid users get the white look.
 - **Tapping a zone:** C++ hit-test → `engine.ts` → `zones-store.open()` → ProfilesOverlay
   grows from the tap point.
 
@@ -112,6 +118,8 @@ posts-store, members-store, the profile box → paid-user/paid-store (is this pe
 | Joined profiles | `profiles/members/members-store.ts` | localStorage |
 | Your key, name, photo, bio | `identity/keys.ts`, `identity/profile.ts` | localStorage |
 | Paid account (TEST) | `paid-user/paid-store.ts` | localStorage |
+| Video clips (preview, check-in) | `profiles/clips/clips-store.ts` | IndexedDB (this device) |
+| Tips (TEST) | `payments/tips-store.ts` | localStorage |
 | Settings | `app/config.ts` | the code |
 
 ## Coming later

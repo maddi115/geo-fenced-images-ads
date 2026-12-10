@@ -196,26 +196,27 @@ export const MapScreen: Component = () => {
         )}
       </Show>
 
-      {/* top: Me + Admin on the left, the paid login on the right */}
-      <div class={['map-top', { 'is-busy': picking() || !!drawMode() }]}>
-        <div class="map-top-left">
-          <MeMenu />
-          <Show when={isAdmin() || adminRequested}>
-            <AdminMenu />
-          </Show>
+      {/* top-left: Admin (admins / ?admin only) */}
+      <Show when={isAdmin() || adminRequested}>
+        <div class={['map-top', { 'is-busy': picking() || !!drawMode() }]}>
+          <AdminMenu />
         </div>
-        <PaidLoginButton theme="dark" />
-      </div>
+      </Show>
 
-      {/* bottom: "+ Post" in the middle (it becomes the step-by-step panel), locate on the right */}
+      {/* bottom, all together: Me · Paid login · + Post · my location.
+          While making a post, the post panel takes the row over. */}
       <div class="map-bottom">
-        <PostFlow engine={eng()} />
-      </div>
-      <div class="locate-wrap">
-        <Show when={locStatusText(locStatus()) || locHint()}>
-          <div class="locate-toast">{locStatusText(locStatus()) || locHint()}</div>
-        </Show>
-        <button
+        <div class="dock">
+          <MeMenu />
+          <PaidLoginButton theme="dark" />
+          <div class="dock-post">
+            <PostFlow engine={eng()} />
+          </div>
+          <div class="locate-wrap">
+            <Show when={locStatusText(locStatus()) || locHint()}>
+              <div class="locate-toast">{locStatusText(locStatus()) || locHint()}</div>
+            </Show>
+            <button
             class={['locate-btn', { on: locStatus() === 'on' }]}
             title={locStatus() === 'on' ? 'Center on me (long-press to turn off)' : 'Show my location'}
             onClick={() => recenter()}
@@ -225,6 +226,8 @@ export const MapScreen: Component = () => {
               <path fill="currentColor" d="M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8zm8.94 3A8.99 8.99 0 0 0 13 3.06V1h-2v2.06A8.99 8.99 0 0 0 3.06 11H1v2h2.06A8.99 8.99 0 0 0 11 20.94V23h2v-2.06A8.99 8.99 0 0 0 20.94 13H23v-2h-2.06zM12 19a7 7 0 1 1 0-14 7 7 0 0 1 0 14z" />
             </svg>
           </button>
+          </div>
+        </div>
       </div>
 
       <Show when={import.meta.env.DEV && stats()}>

@@ -1,7 +1,6 @@
 /* The map screen, shadcn black (tokens in app/base.css). Almost just the map:
-     top-left:     Me (your photo) and Admin           top-right: paid login
-     bottom-mid:   "+ Post" (becomes the step-by-step panel)
-     bottom-right: my location ◎                       bottom-left: map credits
+     bottom-middle, close together: Me (your photo) · Paid login · + Post · my location ◎
+     top-left: Admin (admins only)                     bottom-left: map credits
    Plus: the pin while choosing a spot, the address chip while dragging the blue dot,
    and the engine stats box (only in `npm run dev`). */
 
@@ -9,7 +8,6 @@
   position: absolute;
   top: 12px;
   left: 12px;
-  right: 12px;
   z-index: 1000;
   display: flex;
   justify-content: space-between;
@@ -32,11 +30,18 @@
   z-index: 1100;
   width: min(380px, calc(100vw - 24px));
   display: flex;
-  flex-direction: column;
-  align-items: center;
+  justify-content: center;
   pointer-events: none;
 }
-.map-bottom > * { pointer-events: auto; }
+.dock { display: flex; align-items: center; gap: 8px; pointer-events: auto; }
+.dock-post { position: relative; display: flex; justify-content: center; }
+/* making a post: the panel takes the whole row */
+.dock:has(.flow) { width: 100%; }
+.dock:has(.flow) > :not(.dock-post) { display: none; }
+.dock:has(.flow) .dock-post { width: 100%; }
+/* the dock's buttons are all the same height */
+.dock > .popover > .me-btn, .dock > .paid-login-btn { height: 48px; }
+.dock .paid-login-btn { border-radius: 999px; padding: 0 16px; }
 
 /* ---------- small popover cards (Me, Admin) ---------- */
 .popover { position: relative; }
@@ -51,9 +56,10 @@
   z-index: 1200;
 }
 .popover-card.left { left: 0; }
+.popover-card.up { top: auto; bottom: calc(100% + 8px); }
 .popover-card.right { right: 0; }
 
-.me-btn { padding: 3px; border-radius: 999px; height: auto; }
+.me-btn { padding: 0; width: 48px; border-radius: 999px; justify-content: center; }
 .me-face {
   display: inline-flex;
   align-items: center;
@@ -77,18 +83,10 @@
 .me-error { color: var(--ui-destructive); font-size: 12px; }
 
 /* ---------- my location ---------- */
-.locate-wrap {
-  position: absolute;
-  right: 12px;
-  bottom: calc(20px + env(safe-area-inset-bottom));
-  z-index: 1000;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
+.locate-wrap { position: relative; display: flex; }
 .locate-btn {
-  width: 44px;
-  height: 44px;
+  width: 48px;
+  height: 48px;
   border-radius: 50%;
   border: 1px solid var(--ui-border);
   background: var(--ui-bg);
@@ -102,6 +100,10 @@
 .locate-btn:hover { background: var(--ui-muted); color: var(--ui-fg); }
 .locate-btn.on { color: #60a5fa; }
 .locate-toast {
+  position: absolute;
+  right: 0;
+  bottom: calc(100% + 8px);
+  width: max-content;
   max-width: 240px;
   background: var(--ui-bg);
   border: 1px solid var(--ui-border);
@@ -190,12 +192,8 @@
 }
 
 @media (max-width: 640px) {
-  .map-top { top: 8px; left: 8px; right: 8px; }
-  .locate-wrap { right: 8px; bottom: calc(84px + env(safe-area-inset-bottom)); }
+  .map-top { top: 8px; left: 8px; }
+  .dock { gap: 6px; }
   .map-attribution { left: auto; right: 4px; bottom: auto; top: 58px; }
 }
 
-/* phones: while making a post the panel gets the bottom of the screen to itself */
-@media (max-width: 640px) {
-  .map-bottom:has(.flow) ~ .locate-wrap { display: none; }
-}

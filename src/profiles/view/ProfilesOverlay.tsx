@@ -8,11 +8,13 @@ import { PaidLoginButton } from '../../paid-user/PaidLogin';
 import { AppleWatchGrid } from './AppleWatchGrid';
 import { Pager } from './Pager';
 import { ProfileSheet } from './ProfileSheet';
+import { clips } from '../clips/clips-store';
 import './profiles.css';
 
 // Full-screen profiles view for a profile zone (the look of proximity-profiles-solid):
-// top bar (Map, paid login), the Apple Watch grid (13 per page, scroll down), page numbers,
-// the page label, and the profile box at the bottom (Live at …, notification, profile, actions).
+// top bar (Map, paid login), the Apple Watch grid (13 per page, scroll down; pull and hold
+// at the ends to change page), page numbers, the page label, and the profile box at the
+// bottom (zone name, notification, profile, tip and actions, check-in).
 // It grows out of the spot you tapped on the map and shrinks back into it when closed.
 
 type Phase = 'closed' | 'enter' | 'open' | 'closing';
@@ -28,6 +30,7 @@ export const ProfilesOverlay: Component = () => {
   const setShown = (v: Shown | null) => { showing = !!v; setShownSignal(v); };
   const [page, setPage] = createSignal(0);
   const [pageDir, setPageDir] = createSignal(0);
+  const [checkinRequest, setCheckinRequest] = createSignal(0);
   // the face the user moved to the middle, and who was first then (so it resets when you join)
   const [picked, setPicked] = createSignal<{ key: string | null; first: string | null } | null>(null);
   let root: HTMLDivElement | undefined;
@@ -175,7 +178,11 @@ export const ProfilesOverlay: Component = () => {
                   myKey={myKey()}
                   page={page()}
                   pageDir={pageDir()}
+                  pages={pages()}
+                  clips={clips()}
+                  checkinRequest={checkinRequest()}
                   onSelect={(key) => setPicked({ key, first: pagePeople()[0]?.key ?? null })}
+                  onPage={goPage}
                 />
               </Show>
             </div>
@@ -190,6 +197,7 @@ export const ProfilesOverlay: Component = () => {
               person={person()}
               myKey={myKey()}
               joined={joined()}
+              onWatchCheckin={() => setCheckinRequest(checkinRequest() + 1)}
             />
           </div>
         </div>

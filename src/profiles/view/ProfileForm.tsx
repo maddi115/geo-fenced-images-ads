@@ -5,8 +5,12 @@ import {
 } from '../../identity/profile';
 import { pastelFor } from './look';
 import { myKey } from '../zones/zones-store';
+import { clips, clipActions } from '../clips/clips-store';
+import { CLIP_RULES, leftText } from '../clips/clip-types';
+import { ClipRecorder } from '../clips/ClipRecorder';
 
-// Name, photo and bio, with a preview of how others will see you.
+// Name, photo, bio and the preview video (5 s, stays 5 days), with a preview of how others
+// will see you.
 // Used by sign-up (then "Join") and by "Edit profile" (then "Save").
 export const ProfileForm: Component<{
   submitLabel: string;
@@ -18,6 +22,8 @@ export const ProfileForm: Component<{
   const [about, setAbout] = createSignal(() => bio());
   const [error, setError] = createSignal('');
   const [busy, setBusy] = createSignal(false);
+  const [recording, setRecording] = createSignal(false);
+  const preview = () => clips()[myKey()]?.preview ?? null;
 
   const previewName = () => (name() === shortName(username()) ? username() : `${name() || '…'}#····`);
 
@@ -90,6 +96,25 @@ export const ProfileForm: Component<{
         onInput={(e) => setAbout(e.currentTarget.value.replace(/\n/g, ' '))}
       />
 
+      <div class="pf-label">
+        Preview video <span class="pf-muted">(up to {CLIP_RULES.preview.seconds} s · plays when people look at you · stays {CLIP_RULES.preview.life})</span>
+      </div>
+      <div class="pf-clip">
+        <Show
+          when={preview()}
+          fallback={<button class="sheet-btn" onClick={() => setRecording(true)}>● Record or upload</button>}
+        >
+          {(c) => (
+            <>
+              <video class="pf-clip-video" src={c().url} muted playsinline autoplay loop />
+              <span class="pf-muted">{leftText(c().expiresAt - Date.now())}</span>
+              <button class="pf-link" onClick={() => setRecording(true)}>Change</button>
+              <button class="pf-link" onClick={() => clipActions.remove('preview')}>Remove</button>
+            </>
+          )}
+        </Show>
+      </div>
+
       <div class="pf-label">How others see you</div>
       <div class="sheet-card pf-preview">
         <div class="sheet-avatar" style={{ background: pastelFor(myKey() || 'me') }}>
@@ -105,6 +130,10 @@ export const ProfileForm: Component<{
 
       <Show when={error()}>
         <div class="pf-error">{error()}</div>
+      </Show>
+
+      <Show when={recording()}>
+        <ClipRecorder kind="preview" onClose={() => setRecording(false)} />
       </Show>
 
       <div class="pf-buttons">

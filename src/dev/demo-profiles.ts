@@ -4,11 +4,11 @@
 
 import { createAvatar } from '@dicebear/core';
 import { avataaars } from '@dicebear/collection';
-import { PROFILE, PROFILE_ZONES } from '../app/config';
+import { PROFILE } from '../app/config';
 import { toBase64Url, signText } from '../identity/keys';
 import { setAvatarFile } from '../identity/profile';
 import { fetchPicture } from '../identity/google';
-import { memberSignedText } from '../profiles/members/member-types';
+import { memberSignedText, STAYS } from '../profiles/members/member-types';
 import { memberActions } from '../profiles/members/members-store';
 
 /** your photo for the demo (downloaded by your browser) */
@@ -44,7 +44,6 @@ async function avatarFor(seed: string): Promise<string> {
 /** adds `count` signed sample profiles to a zone; returns how many were accepted */
 export async function addDemoProfiles(zoneId: string, count = NAMES.length): Promise<number> {
   const now = Date.now();
-  const stay = PROFILE_ZONES.JOIN_HOURS * 60 * 60 * 1000;
   const list: unknown[] = [];
   for (let i = 0; i < count; i++) {
     const pair = (await crypto.subtle.generateKey('Ed25519', true, ['sign', 'verify'])) as CryptoKeyPair;
@@ -56,9 +55,9 @@ export async function addDemoProfiles(zoneId: string, count = NAMES.length): Pro
       name: `${NAMES[i % NAMES.length]}#${1000 + ((i * 7919) % 9000)}${TAGS[i % TAGS.length]}`,
       avatar: await avatarFor(`${zoneId}-${i}`),
       bio: BIOS[i % BIOS.length],
-      paid: i % 6 === 2, // a few paid users, to see the gold look
+      paid: i % 6 === 2, // a few paid users, to see the white look
       joinedAt,
-      expiresAt: joinedAt + stay,
+      expiresAt: STAYS,
     };
     list.push({ ...unsigned, sig: await signText(memberSignedText(unsigned), { publicKey: key, privateKey: pair.privateKey }) });
   }
