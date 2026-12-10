@@ -180,7 +180,6 @@ export const AppleWatchGrid: Component<{
         ctx.clip();
         const vw = video.videoWidth || 1, vh = video.videoHeight || 1;
         const k = Math.max((RADIUS * 2) / vw, (RADIUS * 2) / vh);
-        ctx.scale(-1, 1); // recorded from the front camera: show it like a mirror
         ctx.drawImage(video, (-vw * k) / 2, (-vh * k) / 2, vw * k, vh * k);
         ctx.restore();
       } else if (img) {

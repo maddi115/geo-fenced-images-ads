@@ -56,11 +56,13 @@ geo-fenced-images-ads/
     │   ├── zones/           zone-types.ts, zones-store.ts, AdminZones.tsx, admin-zones.css
     │   ├── members/         member-types.ts, members-store.ts (joined profiles, stay until you leave)
     │   ├── clips/           video clips: clip-types.ts, clips-store.ts (IndexedDB on this device),
-    │   │                    ClipRecorder.tsx (camera, stops at 5 s / 3 s, or upload), clips.css
-    │   └── view/            ProfilesOverlay (Map + paid login, page label), AppleWatchGrid
-    │                        (scroll, sideways, pull-and-hold paging, plays the preview video),
-    │                        Pager (numbers), ProfileSheet (the 400 x 260 box), TipDialog,
-    │                        SignUp (free), ProfileForm (+ preview video), Face, look.ts, profiles.css
+    │   │                    clip-encode.ts (any video or the camera → a short square clip),
+    │   │                    ClipRecorder.tsx (pick a video + choose which 5 s, or record), clips.css
+    │   └── view/            ProfilesOverlay (grid + pager + box), AppleWatchGrid (scroll, sideways,
+    │                        pull-and-hold paging, plays the preview video), Pager (1 2 · 26 people),
+    │                        ProfileSheet (the box: ‹ Map, your photo, the person, one main button),
+    │                        MeSheet (the "Upload" popup), TipDialog, SignUp (free),
+    │                        ProfileForm (+ preview video), Face, look.ts, profiles.css
     ├── identity/          you (free): keys.ts (signing key), profile.ts (name, photo, bio),
     │                      google.ts (Google sign-in, used by the paid login)
     ├── paid-user/         paid accounts (separate login, white look):

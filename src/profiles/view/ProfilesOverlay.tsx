@@ -4,7 +4,6 @@ import { PROFILE_ZONES } from '../../app/config';
 import { zones, openZone, myKey, zoneActions } from '../zones/zones-store';
 import { members, myMemberIn } from '../members/members-store';
 import { peopleInZone } from '../people';
-import { PaidLoginButton } from '../../paid-user/PaidLogin';
 import { AppleWatchGrid } from './AppleWatchGrid';
 import { Pager } from './Pager';
 import { ProfileSheet } from './ProfileSheet';
@@ -12,9 +11,9 @@ import { clips } from '../clips/clips-store';
 import './profiles.css';
 
 // Full-screen profiles view for a profile zone (the look of proximity-profiles-solid):
-// top bar (Map, paid login), the Apple Watch grid (13 per page, scroll down; pull and hold
-// at the ends to change page), page numbers, the page label, and the profile box at the
-// bottom (zone name, notification, profile, tip and actions, check-in).
+// the Apple Watch grid (13 per page, scroll down; pull and hold at the ends to change page),
+// one quiet line with the page numbers and the count, and the box at the bottom, which holds
+// everything else (‹ Map, your photo → Upload, the selected person, one main button).
 // It grows out of the spot you tapped on the map and shrinks back into it when closed.
 
 type Phase = 'closed' | 'enter' | 'open' | 'closing';
@@ -46,13 +45,6 @@ export const ProfilesOverlay: Component = () => {
   });
   const pages = createMemo(() => Math.max(1, Math.ceil(people().length / PER_PAGE)));
   const pagePeople = createMemo(() => people().slice(page() * PER_PAGE, page() * PER_PAGE + PER_PAGE));
-  // "Page 1 of 2 · 13 per page · 1–13 of 26 people"
-  const pageLabel = createMemo(() => {
-    const n = people().length;
-    if (n === 0) return '13 per page';
-    const from = page() * PER_PAGE + 1, to = Math.min(n, from + PER_PAGE - 1);
-    return `Page ${page() + 1} of ${pages()} · ${PER_PAGE} per page · ${from}–${to} of ${n} ${n === 1 ? 'person' : 'people'}`;
-  });
   // selected profile: the one the user picked if it's still on this page, otherwise the first one
   const selected = createMemo(() => {
     const list = pagePeople();
@@ -153,16 +145,6 @@ export const ProfilesOverlay: Component = () => {
           onTransitionEnd={(e) => { if (e.target === root && phase() === 'closing') finishClose(); }}
         >
           <div class="profiles-content">
-            <header class="profiles-top">
-              <button class="profiles-back" onClick={requestClose} aria-label="Back to the map">
-                <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
-                  <path fill="currentColor" d="M15.4 5.4 14 4l-8 8 8 8 1.4-1.4L8.8 12z" />
-                </svg>
-                Map
-              </button>
-              <PaidLoginButton theme="dark" />
-            </header>
-
             <div class="profiles-grid-area">
               <Show
                 when={people().length > 0}
@@ -187,8 +169,7 @@ export const ProfilesOverlay: Component = () => {
               </Show>
             </div>
 
-            <Pager page={page()} pages={pages()} onPage={goPage} />
-            <div class="profiles-page-label" aria-live="polite">{pageLabel()}</div>
+            <Pager page={page()} pages={pages()} count={people().length} onPage={goPage} />
 
             <ProfileSheet
               zoneId={zone()?.id ?? ''}
@@ -197,6 +178,7 @@ export const ProfilesOverlay: Component = () => {
               person={person()}
               myKey={myKey()}
               joined={joined()}
+              onBack={requestClose}
               onWatchCheckin={() => setCheckinRequest(checkinRequest() + 1)}
             />
           </div>

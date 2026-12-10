@@ -86,7 +86,7 @@
 .me-clip-text .ui-muted { font-size: 12px; }
 .me-clip > .ui-btn { align-self: flex-start; }
 .me-clip-have { display: flex; align-items: center; gap: 4px; }
-.me-clip-video { width: 40px; height: 40px; border-radius: 50%; object-fit: cover; background: var(--ui-muted); transform: scaleX(-1); margin-right: 4px; }
+.me-clip-video { width: 40px; height: 40px; border-radius: 50%; object-fit: cover; background: var(--ui-muted); margin-right: 4px; }
 
 /* ---------- my location ---------- */
 .locate-wrap { position: relative; display: flex; }

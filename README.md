@@ -110,31 +110,42 @@ Then the map flies to your post and shows "Posted ✓". The stats box only shows
 ## Profile zones
 
 Purple areas only the admin can add, around busy places. Tap one and a black full-screen
-profiles view grows out of the spot you tapped (the look of proximity-profiles-solid):
-- a top bar: ‹ Map and the paid login
-- the Apple Watch grid: you top center, scroll down for everyone else, drag left and right
-  to see the side faces; the face near the top is the selected one; page numbers under it
+profiles view grows out of the spot you tapped (the look of proximity-profiles-solid). It's
+kept simple: the faces, one quiet line, and one box.
+- **the Apple Watch grid:** you top center, scroll down for everyone else, drag left and right
+  to see the side faces; the face near the top is the selected one
 - **pull and hold to change page:** pull past the bottom and hold = next page, past the top
   and hold = previous page ("Keep holding · page 2" fills up). With a mouse wheel, keep
   scrolling past the end.
-- the page label right above the box ("Page 1 of 2 · 13 per page · 1–13 of 26 people")
-- the 400 × 260 box: the zone's name (quiet, no red), the notification, the selected profile,
-  💸 Tip, Pulse / Reveal / Follow (greyed out until payments + the server), Join / Leave /
-  Edit / Check in. It grows for the Welcome screen, sign-up and editing.
+- **one quiet line** under the grid: the page numbers and the count (`1 2 · 26 people`)
+- **the box** holds everything else:
+  - top row: **‹ Map** · the zone's name · **your photo**
+  - the notification ("26 here", or "you · really close to · them")
+  - the selected person: face, name, bio, or "● Checked in today ▶"
+  - **one main button** for what makes sense: Add your profile / Join zone / ⬆ Upload /
+    💸 Tip *name*
+- **tap your photo, your own card, or ⬆ Upload** and the **Upload** popup slides up:
+  two big choices, **Preview video** and **Check in**, then Edit profile, Leave zone and
+  your paid account
+- Pulse, Reveal, Follow, Followings and Messages are hidden until they work
+  (`PROFILE_ZONES.SHOW_COMING_SOON` in `src/app/config.ts` shows them greyed out)
 - paid users stand out in white: the ring, the ★ PAID badge, the card edge and the paid login
 
 **Free profiles stay as long as you want** (until you press Leave zone). Only paid accounts
 have the 24-hour rule.
 
 **Video clips** (kept on your device until the server exists):
-- **Preview video:** up to 5 seconds, stays 14 days. Add it from **Me** on the map
-  (Preview video → ● Add) or from Edit profile in a zone. Record with the camera (it stops
-  by itself) or upload. It plays in your face when someone selects you.
-- **Check in:** a 3-second "I'm here today" clip, stays 31 hours. Your face gets a green ring
+- **Preview video:** 5 seconds, stays 14 days. **Pick any video** from your computer or phone,
+  slide to choose which 5 seconds, and it's clipped for you (square, small, no sound). Or
+  record 5 seconds with the camera. Add it from the zone's Upload popup, from **Me** on the
+  map, or from Edit profile. It plays in your face when someone selects you.
+- **Check in:** a 3-second "I'm here today" clip, camera only (so it's really you, today),
+  stays 31 hours. Your face gets a green ring
   and your profile says "● Checked in today · 2h ago ▶" (tap it to watch).
 
 **Tips** (placeholder, test money): a paid user can tip anyone ($1, $5, $10). A free user who
-gets a tip sees "Sign in with Google to get paid"; receiving is free, they never pay anything.
+gets a tip sees "💸 $5 waiting · Sign in with Google" in the box (and a green dot on their
+photo); receiving is free, they never pay anything.
 In `npm run dev`, the Admin card has **Send me a test tip** to see that notice.
 
 First visit shows the Welcome screen, then a free sign-up (name + photo), a bio and join. Esc, the Map button or the phone's back button close it.

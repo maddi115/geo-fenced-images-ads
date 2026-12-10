@@ -71,36 +71,13 @@ if (typeof window !== 'undefined' && 'indexedDB' in window) {
   setInterval(load, 60_000); // drop clips whose time is up
 }
 
-/** how long a video file is, in seconds */
-export function videoSeconds(blob: Blob): Promise<number> {
-  return new Promise((resolve, reject) => {
-    const v = document.createElement('video');
-    v.preload = 'metadata';
-    v.muted = true;
-    const url = URL.createObjectURL(blob);
-    const done = (n: number) => { URL.revokeObjectURL(url); resolve(n); };
-    v.onloadedmetadata = () => {
-      // some recorded webm files report Infinity until you seek to the end
-      if (Number.isFinite(v.duration)) return done(v.duration);
-      v.ontimeupdate = () => { v.ontimeupdate = null; done(v.duration); };
-      v.currentTime = 1e9;
-    };
-    v.onerror = () => { URL.revokeObjectURL(url); reject(new Error("That video can't be played here")); };
-    v.src = url;
-  });
-}
-
 export const clipActions = {
-  /** save my preview or check-in (replaces the old one). Returns an error message, or null. */
-  async save(kind: ClipKind, blob: Blob, recorded = false): Promise<string | null> {
+  /** save my preview or check-in (replaces the old one); the clip comes from clip-encode.ts,
+   *  already cut to length. Returns an error message, or null. */
+  async save(kind: ClipKind, blob: Blob): Promise<string | null> {
     const rule = CLIP_RULES[kind];
-    if (!blob.type.startsWith('video/')) return 'Pick a video';
-    if (blob.size > CLIPS.MAX_MB * 1024 * 1024) return `Videos can be up to ${CLIPS.MAX_MB} MB`;
-    if (!recorded) {
-      const secs = await videoSeconds(blob).catch(() => NaN);
-      if (!Number.isFinite(secs)) return "That video can't be played here";
-      if (secs > rule.seconds + 0.3) return `Keep it to ${rule.seconds} seconds (or record one here)`;
-    }
+    if (!blob.size) return "Couldn't make the clip. Try again.";
+    if (blob.size > CLIPS.MAX_MB * 1024 * 1024) return `That clip came out too big (over ${CLIPS.MAX_MB} MB)`;
     try {
       const owner = (await getMyKeys()).publicKey;
       const now = Date.now();
