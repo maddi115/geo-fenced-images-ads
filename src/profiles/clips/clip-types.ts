@@ -1,5 +1,5 @@
 // Video clips on a profile:
-//   preview  - up to 5 s, plays when someone looks at the profile, stays 5 days
+//   preview  - up to 5 s, plays when someone looks at the profile, stays 14 days
 //   check-in - 3 s "I'm here today", stays 31 hours, marked for everyone who looks
 import { CLIPS } from '../../app/config';
 

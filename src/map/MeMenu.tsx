@@ -1,5 +1,5 @@
-// "Me" on the map: your free profile (name + photo shown on your posts), your paid
-// account status, and your posts. Opens from your photo, left of the paid login at the bottom.
+// "Me" on the map: your free profile (name + photo shown on your posts, your preview
+// video), your paid account status, and your posts. Opens from your photo, left of the paid login at the bottom.
 import { Component, Show, createSignal } from 'solid-js';
 import { PROFILE } from '../app/config';
 import { username, avatar, setName, setAvatarFile, removeAvatar, shortName, avatarColor } from '../identity/profile';
@@ -8,6 +8,9 @@ import { memberActions } from '../profiles/members/members-store';
 import { posts, postActions } from '../posts/posts-store';
 import { PaidLoginButton } from '../paid-user/PaidLogin';
 import { Popover } from './Popover';
+import { clips, clipActions } from '../profiles/clips/clips-store';
+import { CLIP_RULES, leftText } from '../profiles/clips/clip-types';
+import { ClipRecorder } from '../profiles/clips/ClipRecorder';
 
 /** keep a joined profile in a zone up to date after changing the name or photo */
 const refresh = () => { memberActions.refreshMine().catch(() => {}); };
@@ -24,6 +27,8 @@ export const MeMenu: Component = () => {
   const [editing, setEditing] = createSignal(false);
   const [text, setText] = createSignal('');
   const [error, setError] = createSignal('');
+  const [recording, setRecording] = createSignal(false);
+  const preview = () => clips()[myKey()]?.preview ?? null;
 
   const save = () => {
     const err = setName(text());
@@ -91,6 +96,33 @@ export const MeMenu: Component = () => {
           </Show>
         </div>
         <Show when={error()}><div class="me-error">{error()}</div></Show>
+
+        <hr class="ui-separator" />
+        <div class="me-clip">
+          <div class="me-clip-text">
+            <span class="ui-label">Preview video</span>
+            <span class="ui-muted">
+              {preview()
+                ? `Plays when people look at you · ${leftText(preview()!.expiresAt - Date.now())}`
+                : `Up to ${CLIP_RULES.preview.seconds} s · plays when people look at you in a zone · stays ${CLIP_RULES.preview.life}`}
+            </span>
+          </div>
+          <Show
+            when={preview()}
+            fallback={<button class="ui-btn outline sm" onClick={() => setRecording(true)}>● Add</button>}
+          >
+            {(c) => (
+              <div class="me-clip-have">
+                <video class="me-clip-video" src={c().url} muted playsinline autoplay loop />
+                <button class="ui-btn ghost sm" onClick={() => setRecording(true)}>Change</button>
+                <button class="ui-btn ghost sm" onClick={() => clipActions.remove('preview')}>Remove</button>
+              </div>
+            )}
+          </Show>
+        </div>
+        <Show when={recording()}>
+          <ClipRecorder kind="preview" onClose={() => setRecording(false)} />
+        </Show>
 
         <hr class="ui-separator" />
         <div class="me-row">

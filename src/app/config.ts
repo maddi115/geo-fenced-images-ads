@@ -110,11 +110,11 @@ export const PROFILE_ZONES = {
 export const GOOGLE_CLIENT_ID = '';
 
 // Video clips on profiles (kept on this device until the server exists):
-//   preview: up to 5 seconds, plays when someone looks at your profile, stays 5 days
+//   preview: up to 5 seconds, plays when someone looks at your profile, stays 14 days
 //   check-in: a 3-second "I'm here today" clip, stays 31 hours, marked for everyone
 export const CLIPS = {
   PREVIEW_SECONDS: 5,
-  PREVIEW_DAYS: 5,
+  PREVIEW_DAYS: 14,
   CHECKIN_SECONDS: 3,
   CHECKIN_HOURS: 31,
   MAX_MB: 12,

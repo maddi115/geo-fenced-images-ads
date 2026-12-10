@@ -127,8 +127,9 @@ profiles view grows out of the spot you tapped (the look of proximity-profiles-s
 have the 24-hour rule.
 
 **Video clips** (kept on your device until the server exists):
-- **Preview video:** up to 5 seconds, stays 5 days. Add it in Edit profile (record with the
-  camera, it stops by itself, or upload). It plays in your face when someone selects you.
+- **Preview video:** up to 5 seconds, stays 14 days. Add it from **Me** on the map
+  (Preview video → ● Add) or from Edit profile in a zone. Record with the camera (it stops
+  by itself) or upload. It plays in your face when someone selects you.
 - **Check in:** a 3-second "I'm here today" clip, stays 31 hours. Your face gets a green ring
   and your profile says "● Checked in today · 2h ago ▶" (tap it to watch).
 

@@ -9,7 +9,7 @@ import { clips, clipActions } from '../clips/clips-store';
 import { CLIP_RULES, leftText } from '../clips/clip-types';
 import { ClipRecorder } from '../clips/ClipRecorder';
 
-// Name, photo, bio and the preview video (5 s, stays 5 days), with a preview of how others
+// Name, photo, bio and the preview video (5 s, stays 14 days), with a preview of how others
 // will see you.
 // Used by sign-up (then "Join") and by "Edit profile" (then "Save").
 export const ProfileForm: Component<{
