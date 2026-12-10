@@ -91,7 +91,7 @@ Force the WebGL2 renderer to compare: `http://localhost:3000/?renderer=webgl`
 The map is **dark**, flat charcoal like a "dark matter" map: grey roads (freeways a little
 wider and lighter), parks and water just a shade apart, and the street detail comes in as you
 zoom in so it never looks busy (main roads always, bigger streets from zoom 11, neighborhood
-streets from 13, alleys, service roads and buildings from 16, footpaths from 17; the list is
+streets from 14, alleys, service roads and buildings from 16, footpaths from 17; the list is
 in `src/map/detail-levels.ts`), and
 **place names**: neighborhoods in small spaced capitals, cities in normal letters, placed so they never
 overlap. Post cards are dark too. Red pixels, purple profile zones, your blue dot

@@ -76,7 +76,7 @@ enum BucketId {
 
 // Dark map (the default), like the reference picture: flat dark charcoal, all roads one cool
 // grey, and the detail comes in step by step as you zoom in (so it never looks busy):
-//   freeways + main roads always · bigger streets z11 · neighborhood streets z13 ·
+//   freeways + main roads always · bigger streets z11 · neighborhood streets z14 ·
 //   alleys / parking lanes / service roads z16 · footpaths z17 · buildings z16
 // (src/map/detail-levels.ts lists the same zooms for the admin zoom readout: keep in step)
 // Red pixels, purple profile zones, the blue location dot and ad pictures keep their colors.
@@ -90,12 +90,12 @@ const Style STYLES_DARK[B_COUNT] = {
   /* WATER          */ {FILL, hex(0x0e0e0e), {}, 0, 0},
   /* WATERWAY       */ {LINE, hex(0x0e0e0e), {}, 1.5f, 10},
   /* BUILDING       */ {FILL, hex(0x202020), {}, 0, 16},
-  /* ROAD_PATH      */ {LINE, hex(0x262626), {}, 0.7f, 17},
-  /* ROAD_SERVICE   */ {LINE, hex(0x292929), {}, 1.0f, 16},
-  /* ROAD_MINOR     */ {LINE, hex(0x2f2f2f), {}, 1.4f, 13},
-  /* ROAD_SECONDARY */ {LINE, hex(0x333333), {}, 2.4f, 11},
-  /* ROAD_PRIMARY   */ {LINE, hex(0x373737), {}, 3.2f, 7},
-  /* ROAD_MOTORWAY  */ {LINE, hex(0x3c3c3c), {}, 4.4f, 5},
+  /* ROAD_PATH      */ {LINE, hex(0x262626), {}, 1.3f, 17},
+  /* ROAD_SERVICE   */ {LINE, hex(0x2a2a2a), {}, 2.0f, 16},
+  /* ROAD_MINOR     */ {LINE, hex(0x2f2f2f), {}, 2.9f, 14},
+  /* ROAD_SECONDARY */ {LINE, hex(0x343434), {}, 4.1f, 11},
+  /* ROAD_PRIMARY   */ {LINE, hex(0x383838), {}, 5.2f, 7},
+  /* ROAD_MOTORWAY  */ {LINE, hex(0x3d3d3d), {}, 7.0f, 5},
   /* RAIL           */ {LINE, hex(0x0c0c0c), {}, 1.6f, 11},
 };
 
@@ -985,8 +985,10 @@ void drawPosts() {
 // ---------------------------------------------------------------- base map
 float lineWidthPx(const Style& s) {
   // CSS px at z14, grows/shrinks with zoom
-  double f = std::pow(2.0, (cam.zoom - 14.0) * 0.75);
-  f = std::max(0.35, std::min(4.0, f));
+  // zoomed out, lines thin out more slowly on the dark map so streets stay nice and thick
+  double rate = DARK_MAP && cam.zoom < 14.0 ? 0.5 : 0.75;
+  double f = std::pow(2.0, (cam.zoom - 14.0) * rate);
+  f = std::max(DARK_MAP ? 0.55 : 0.35, std::min(4.0, f)); // dark map: never hair-thin
   return float(s.width * f * cam.dpr);
 }
 

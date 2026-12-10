@@ -6,8 +6,8 @@ export const DETAIL_LEVELS: { from: number; what: string }[] = [
   { from: 10, what: 'town names' },
   { from: 11, what: 'bigger streets' },
   { from: 12, what: 'suburb names' },
-  { from: 13, what: 'neighborhood streets' },
   { from: 13.5, what: 'neighborhood names' },
+  { from: 14, what: 'neighborhood streets' },
   { from: 16, what: 'alleys, service roads, buildings' },
   { from: 17, what: 'footpaths' },
 ];
