@@ -1,329 +1,132 @@
-/* The post panel (right side on desktop, bottom sheet on phones): kinds, comment, photo,
-   location row, your username + picture. */
+/* Making a post, step by step (posts/flow/), shadcn black (tokens in app/base.css). */
 
-/* ---------- side panel ---------- */
-.composer {
-  width: 300px;
-  max-width: calc(100vw - 40px);
-  max-height: calc(100vh - 40px);
-  overflow-y: auto;
-  background: #fff;
-  border: 1px solid #e5e7eb;
-  border-radius: 12px;
-  padding: 14px;
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.12);
-  color: #111827;
-  font: 14px/1.4 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-}
-
-.composer-title {
-  font-weight: 700;
+/* the big "+ Post" button */
+.flow-start {
+  height: 48px;
+  padding: 0 26px;
+  border-radius: 999px;
   font-size: 16px;
+  box-shadow: var(--ui-shadow), 0 0 0 1px rgba(255, 255, 255, 0.08);
 }
+.flow-start-plus { font-size: 20px; line-height: 1; margin-right: 4px; }
 
-.kind-tabs {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 6px;
-}
-
-.kind-tab {
-  border: 1px solid #e5e7eb;
-  background: #f9fafb;
-  border-radius: 8px;
-  padding: 8px 4px;
-  cursor: pointer;
+/* the panel */
+.flow {
+  width: 100%;
   display: flex;
   flex-direction: column;
-  align-items: center;
-  gap: 2px;
+  gap: 12px;
+  padding: 14px;
+  max-height: min(70vh, 560px);
+  animation: flow-in 0.18s ease-out;
 }
+@keyframes flow-in { from { opacity: 0; transform: translateY(12px); } }
+/* step 2: the map takes over, the panel is a thin bar */
+.flow.compact { gap: 8px; padding: 10px 12px; }
+.flow.compact .flow-progress { display: none; }
 
-.kind-tab.active {
-  border-color: #111827;
-  background: #111827;
-  color: #fff;
-}
+.flow-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.flow-step { display: flex; flex-direction: column; gap: 1px; }
+.flow-step .ui-muted { font-size: 12px; }
+.flow-step-title { font-weight: 600; font-size: 16px; letter-spacing: -0.01em; }
 
-.kind-title {
-  font-weight: 700;
-  font-size: 12px;
-}
+.flow-progress { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; }
+.flow-progress-bar { height: 4px; border-radius: 999px; background: var(--ui-accent); transition: background 0.2s; }
+.flow-progress-bar.done { background: var(--ui-primary); }
 
-.kind-sub {
-  font-size: 11px;
-  opacity: 0.75;
-}
+.flow-body { display: flex; flex-direction: column; gap: 10px; overflow-y: auto; min-height: 0; }
+.flow-foot { display: flex; justify-content: space-between; gap: 8px; }
+.flow-foot .ui-btn:last-child { flex: 1; }
 
-.composer-input {
-  width: 100%;
-  min-height: 60px;
-  border: 1px solid #e5e7eb;
-  border-radius: 8px;
-  padding: 8px 10px;
-  font: inherit;
-  resize: vertical;
-}
-
-.composer .char-counter {
-  align-self: flex-end;
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  font-size: 11px;
-  font-weight: 500;
-  transition: color 0.2s;
-}
-
-.composer .char-counter::before {
-  content: '';
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  transition: background 0.2s;
-}
-
-.composer .char-counter.safe { color: #6b7280; }
-
-.composer .char-counter.warning { color: #d97706; }
-
-.composer .char-counter.danger { color: #dc2626; }
-
-.composer .char-counter.safe::before { background: hsl(142.1 76.2% 36.3%); }
-
-.composer .char-counter.warning::before { background: hsl(38 92% 50%); }
-
-.composer .char-counter.danger::before { background: hsl(0 72.2% 50.6%); }
-
-.hint {
-  font-size: 12px;
-  color: #6b7280;
-}
-
-.composer-message {
+.flow-message {
   font-size: 13px;
-  font-weight: 600;
-  color: #2563eb;
+  color: var(--ui-fg);
+  background: var(--ui-muted);
+  border: 1px solid var(--ui-border);
+  border-radius: var(--ui-radius);
+  padding: 8px 10px;
 }
 
-.composer-footer {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  font-size: 12px;
-  color: #6b7280;
-  border-top: 1px solid #f3f4f6;
-  padding-top: 8px;
-}
-
-.footer-actions {
-  display: flex;
-  gap: 10px;
-}
-
-.draw-row {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 6px;
-}
-
-.image-size {
-  font-size: 11px;
-  color: #6b7280;
-}
-
-/* ---------- panel v2 ---------- */
-.composer-header {
+/* step 1: kind cards */
+.flow-kinds { display: flex; flex-direction: column; gap: 8px; }
+.flow-kind {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  background: none;
-  border: 0;
-  padding: 0;
-  cursor: pointer;
-  font: inherit;
-  color: inherit;
+  gap: 12px;
   width: 100%;
+  text-align: left;
+  padding: 12px;
+  border-radius: var(--ui-radius);
+  border: 1px solid var(--ui-border);
+  background: transparent;
+  color: var(--ui-fg);
+  font: inherit;
+  cursor: pointer;
+  transition: background 0.12s, border-color 0.12s;
 }
+.flow-kind:hover { background: var(--ui-muted); }
+.flow-kind.active { border-color: var(--ui-ring); background: var(--ui-muted); }
+.flow-kind:focus-visible { outline: 2px solid var(--ui-ring); outline-offset: 2px; }
+.flow-kind-icon { font-size: 24px; width: 32px; text-align: center; flex: none; }
+.flow-kind-text { display: flex; flex-direction: column; gap: 2px; flex: 1; min-width: 0; }
+.flow-kind-title { font-weight: 600; font-size: 14px; }
+.flow-kind .ui-muted { font-size: 12px; }
+.paid-needed { color: #f5c542; border-color: rgba(245, 197, 66, 0.4); }
 
-.chevron { color: #6b7280; font-size: 14px; }
+/* step 2: where */
+.flow-where { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+.flow-where .ui-muted { font-size: 13px; flex: 1; min-width: 140px; }
+.flow-toggle { display: flex; gap: 6px; }
 
-.composer.collapsed { gap: 0; }
-
-.comment-box { position: relative; }
-
-.comment-box .composer-input {
-  min-height: 72px;
-  padding: 10px 12px 22px;
-  font-size: 15px;
-  border-radius: 10px;
-  border-color: #dadce0;
-}
-
-.comment-box .composer-input:focus { outline: 2px solid #1a73e8; outline-offset: -1px; border-color: transparent; }
-
-.comment-box .char-counter { position: absolute; right: 10px; bottom: 6px; }
-
-.photo-drop {
+/* step 3: say something */
+.flow-say { display: flex; flex-direction: column; gap: 8px; }
+.flow-comment { position: relative; }
+.flow-comment textarea { width: 100%; resize: none; padding-bottom: 22px; }
+.flow-count { position: absolute; right: 10px; bottom: 8px; font-size: 11px; color: var(--ui-muted-fg); font-variant-numeric: tabular-nums; }
+.flow-count.warn { color: #f59e0b; }
+.flow-count.danger { color: var(--ui-destructive); }
+.flow-photo {
   position: relative;
   display: flex;
   align-items: center;
   gap: 12px;
-  border: 1.5px dashed #dadce0;
-  border-radius: 10px;
-  padding: 10px;
+  padding: 12px;
+  border: 1px dashed var(--ui-border);
+  border-radius: var(--ui-radius);
   cursor: pointer;
-  min-height: 64px;
-  transition: border-color 0.15s, background 0.15s;
-}
-
-.photo-drop:hover { border-color: #1a73e8; background: #f8fbff; }
-
-.photo-drop.has-photo { border-style: solid; }
-
-.photo-drop input { display: none; }
-
-.photo-empty { display: flex; flex-direction: column; align-items: center; width: 100%; gap: 2px; color: #3c4043; font-weight: 600; }
-
-.photo-plus { font-size: 20px; line-height: 1; color: #1a73e8; }
-
-.photo-hint { font-size: 11px; font-weight: 400; color: #80868b; }
-
-.photo-preview { width: 56px; height: 56px; object-fit: cover; border-radius: 8px; background: #f1f3f4; }
-
-.photo-meta { display: flex; flex-direction: column; gap: 2px; }
-
-.photo-change { color: #1a73e8; font-weight: 600; }
-
-.location-row {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  background: #f8f9fa;
-  border-radius: 10px;
-  padding: 8px 10px;
-}
-
-.location-row .pin { flex: none; }
-
-.location-text { flex: 1; min-width: 0; font-weight: 500; color: #202124; font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-
-.location-text .muted { color: #80868b; font-weight: 400; }
-
-.location-row .draw-row { display: flex; gap: 6px; }
-
-.chip {
-  border: 1px solid #dadce0;
-  background: #fff;
-  border-radius: 999px;
-  padding: 6px 12px;
-  font: 600 13px/1 'Inter', sans-serif;
-  color: #1a73e8;
-  cursor: pointer;
-  white-space: nowrap;
-}
-
-.chip:disabled { opacity: 0.7; cursor: default; }
-
-.chip.active-tool { background: #1a73e8; color: #fff; border-color: #1a73e8; }
-
-.kind-tab.active { background: #1a73e8; border-color: #1a73e8; }
-
-/* ---------- phones: panel becomes a bottom sheet ---------- */
-@media (max-width: 640px) {
-  .composer {
-    position: relative;
-    box-sizing: border-box;
-    width: 100%;
-    max-width: none;
-    max-height: 58vh;
-    border-radius: 16px 16px 0 0;
-    padding: 14px 14px calc(12px + env(safe-area-inset-bottom));
-    gap: 8px;
-    box-shadow: 0 -2px 12px rgba(0, 0, 0, 0.12);
-  }
-  .composer.collapsed {
-    padding-top: 16px;
-    padding-bottom: calc(10px + env(safe-area-inset-bottom));
-  }
-  .composer-title { font-size: 15px; }
-  /* tighter controls on small screens */
-  .kind-tab { padding: 6px 2px; }
-  .kind-sub { font-size: 10px; }
-  .comment-box .composer-input { min-height: 52px; font-size: 16px; }
-  /* 16px stops iOS zooming in */
-  .photo-drop { min-height: 52px; padding: 8px; }
-  .photo-preview { width: 44px; height: 44px; }
-  .composer-footer { display: none; }
-}
-
-/* ---------- one-line location row ---------- */
-.location-row.as-button {
-  width: 100%;
-  border: 0;
-  cursor: pointer;
-  text-align: left;
-  font: inherit;
-}
-
-.location-row.as-button:hover { background: #f1f3f4; }
-
-.location-action {
-  flex: none;
-  color: #1a73e8;
-  font-weight: 600;
   font-size: 13px;
 }
+.flow-photo:hover { background: var(--ui-muted); }
+.flow-photo.has { border-style: solid; }
+.flow-photo input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
+.flow-photo-empty { display: flex; flex-direction: column; align-items: center; width: 100%; gap: 2px; font-weight: 600; }
+.flow-photo-empty .ui-muted { font-weight: 400; font-size: 11px; }
+.flow-photo-plus { font-size: 20px; line-height: 1; }
+.flow-photo-img { width: 56px; height: 56px; object-fit: cover; border-radius: 6px; background: var(--ui-muted); }
+.flow-photo-meta { display: flex; flex-direction: column; gap: 2px; font-weight: 600; }
+.flow-photo-meta .ui-muted { font-weight: 400; font-size: 12px; }
 
-/* ---------- your username + profile picture ---------- */
-.profile-row {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 8px;
-  padding: 2px 0 10px;
-  margin-bottom: 10px;
-  border-bottom: 1px solid #f1f3f4;
-}
-
-.avatar-btn {
-  position: relative;
-  width: 32px;
-  height: 32px;
-  border-radius: 50%;
-  overflow: hidden;
-  flex: none;
-  cursor: pointer;
-  background: #1a73e8;
-  display: grid;
-  place-items: center;
-  box-shadow: 0 0 0 2px #fff, 0 0 0 3px #dadce0;
-}
-
-.avatar-btn img { width: 100%; height: 100%; object-fit: cover; }
-
-.avatar-btn input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
-
-.avatar-letter { color: #fff; font-weight: 700; font-size: 14px; }
-
-.profile-name { font-weight: 600; font-size: 14px; color: #202124; }
-
-.name-input {
-  width: 84px;
-  font: inherit;
+/* step 4: check */
+.flow-check { display: flex; flex-direction: column; gap: 10px; font-size: 13px; }
+.flow-check-row { display: flex; align-items: center; gap: 12px; }
+.flow-check-row > div { flex: 1; min-width: 0; }
+.flow-check-row .ui-muted { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.flow-check-img { width: 48px; height: 48px; object-fit: cover; border-radius: 6px; }
+.flow-check-comment {
+  padding: 10px 12px;
+  background: var(--ui-muted);
+  border-radius: var(--ui-radius);
   font-size: 14px;
-  padding: 5px 8px;
-  border: 1px solid #1a73e8;
-  border-radius: 8px;
-  outline: none;
-  box-sizing: border-box;
+  word-break: break-word;
 }
 
-.profile-error { flex-basis: 100%; color: #d93025; font-size: 12px; }
-
-/* paid kinds without a paid login */
-.paid-note { padding: 6px 8px; border-radius: 6px; background: #fffaf0; border: 1px solid #f3dfa0; color: #7a5a00; font-size: 12px; }
-.paid-note .link-btn { color: #8a6400; font-weight: 700; }
+/* "Posted ✓" */
+.flow-toast {
+  position: absolute;
+  bottom: calc(100% + 10px);
+  padding: 9px 14px;
+  font-size: 13px;
+  font-weight: 500;
+  white-space: nowrap;
+  animation: flow-in 0.18s ease-out;
+}

@@ -22,7 +22,6 @@ export interface Draft {
   originalBytes: number; // the picked file, to show how much JPEG XL saved
   at: LatLng | null; // pixel + icon
   coordinates: LatLng[] | null; // zone
-  placing: boolean; // waiting for a map click (pixel + icon)
 }
 
 const emptyDraft = (kind: PostKind): Draft => ({
@@ -34,7 +33,6 @@ const emptyDraft = (kind: PostKind): Draft => ({
   originalBytes: 0,
   at: null,
   coordinates: null,
-  placing: false,
 });
 
 const [posts, setPosts] = createStore<Post[]>([]);
@@ -153,16 +151,10 @@ export const postActions = {
     }
   },
 
-  startPlacing() {
-    setDrawMode(null);
-    patchDraft({ placing: true });
-    setMessage('Click the map to place it');
-  },
-
+  /** step 2 (pixel + icon): a fixed pin in the middle, the map moves under it */
   startPicking() {
     if (draft.kind === 'zone') return;
     setDrawMode(null);
-    patchDraft({ placing: false });
     setPicking(true);
     setMessage('');
   },
@@ -171,37 +163,21 @@ export const postActions = {
     setPicking(false);
   },
 
-  /** stop placing / picking / drawing (e.g. when the admin starts drawing a profile zone) */
+  /** stop picking / drawing (e.g. when the admin starts drawing a profile zone) */
   stopMapTools() {
     setDrawMode(null);
     setPicking(false);
-    if (draft.placing) patchDraft({ placing: false });
   },
 
   /** confirm the center-pin location */
   setPicked(at: LatLng) {
     setPicking(false);
-    patchDraft({ at, placing: false });
+    patchDraft({ at });
     setMessage('');
   },
 
-  // place at a given point (e.g. the user's location)
-  placeHere(at: LatLng) {
-    if (draft.kind === 'zone') return;
-    setDrawMode(null);
-    patchDraft({ at, placing: false });
-    setMessage('');
-  },
-
-  // called by the map on click
-  placeAt(at: LatLng) {
-    if (!draft.placing || draft.kind === 'zone') return;
-    patchDraft({ at, placing: false });
-    setMessage('');
-  },
-
+  /** step 2 (zone image): draw a rectangle or a shape on the map */
   startDraw(mode: Exclude<DrawMode, null>) {
-    patchDraft({ placing: false });
     setDrawMode(mode);
     setMessage(
       mode === 'rect'

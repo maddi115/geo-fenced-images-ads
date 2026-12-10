@@ -25,6 +25,10 @@ comes later. No Leaflet, MapLibre, Supabase or Next.js. `archive/` holds old ver
 5. **Every file starts with 1–3 plain lines** saying what it does. Keep them true.
 6. **Dev-only code goes in `src/dev/`** and must be loaded so a real build leaves it out
    (see `loadDemo` in `AdminZones.tsx`).
+7. **One look for the map menus: black, like shadcn/ui.** Use the colors and the `ui-card`,
+   `ui-btn` (`outline`, `ghost`, `secondary`, `sm`…), `ui-input`, `ui-label`, `ui-muted`
+   classes from `src/app/base.css` instead of new colors. One question per screen; keep the
+   main screen almost just the map.
 
 ## Solid 2 rules (this is NOT Solid 1)
 

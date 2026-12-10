@@ -1,0 +1,113 @@
+// "Me" on the map: your free profile (name + photo shown on your posts), your paid
+// account status, and your posts. Opens from your photo in the top-left corner.
+import { Component, Show, createSignal } from 'solid-js';
+import { PROFILE } from '../app/config';
+import { username, avatar, setName, setAvatarFile, removeAvatar, shortName, avatarColor } from '../identity/profile';
+import { myKey } from '../profiles/zones/zones-store';
+import { memberActions } from '../profiles/members/members-store';
+import { posts, postActions } from '../posts/posts-store';
+import { PaidLoginButton } from '../paid-user/PaidLogin';
+import { Popover } from './Popover';
+
+/** keep a joined profile in a zone up to date after changing the name or photo */
+const refresh = () => { memberActions.refreshMine().catch(() => {}); };
+
+const MeFace: Component<{ size: number }> = (props) => (
+  <span class="me-face" style={{ width: `${props.size}px`, height: `${props.size}px`, background: avatarColor(myKey() || 'me') }}>
+    <Show when={avatar()} fallback={<span>{username().charAt(0).toUpperCase()}</span>}>
+      {(src) => <img src={src()} alt="" />}
+    </Show>
+  </span>
+);
+
+export const MeMenu: Component = () => {
+  const [editing, setEditing] = createSignal(false);
+  const [text, setText] = createSignal('');
+  const [error, setError] = createSignal('');
+
+  const save = () => {
+    const err = setName(text());
+    if (err) return setError(err);
+    setError('');
+    setEditing(false);
+    refresh();
+  };
+
+  return (
+    <Popover label={<MeFace size={30} />} title="Me: your name, photo and account" buttonClass="ui-btn secondary me-btn">
+      <div class="me-menu">
+        <div class="me-head">
+          <label class="me-photo" title="Change photo">
+            <MeFace size={48} />
+            <input
+              type="file"
+              accept="image/*"
+              onChange={async (e) => {
+                const err = await setAvatarFile(e.currentTarget.files?.[0]);
+                setError(err ?? '');
+                e.currentTarget.value = '';
+                if (!err) refresh();
+              }}
+            />
+          </label>
+          <div class="me-who">
+            <Show
+              when={editing()}
+              fallback={<div class="me-name">{username()}</div>}
+            >
+              <input
+                class="ui-input"
+                maxlength={PROFILE.NAME_MAX_LETTERS}
+                value={text()}
+                placeholder="Name (letters)"
+                onInput={(e) => {
+                  const next = e.currentTarget.value.replace(/[^A-Za-z]/g, '');
+                  e.currentTarget.value = next;
+                  setText(next);
+                }}
+                onKeyDown={(e) => { if (e.key === 'Enter') save(); if (e.key === 'Escape') setEditing(false); }}
+              />
+            </Show>
+            <div class="ui-muted">Free profile · shows on your posts</div>
+          </div>
+        </div>
+
+        <div class="me-actions">
+          <Show
+            when={editing()}
+            fallback={
+              <>
+                <button class="ui-btn outline sm" onClick={() => { setText(shortName(username()).slice(0, PROFILE.NAME_MAX_LETTERS)); setEditing(true); }}>
+                  Edit name
+                </button>
+                <Show when={avatar()}>
+                  <button class="ui-btn ghost sm" onClick={() => { removeAvatar(); refresh(); }}>Remove photo</button>
+                </Show>
+              </>
+            }
+          >
+            <button class="ui-btn sm" onClick={save}>Save</button>
+            <button class="ui-btn ghost sm" onClick={() => { setEditing(false); setError(''); }}>Cancel</button>
+          </Show>
+        </div>
+        <Show when={error()}><div class="me-error">{error()}</div></Show>
+
+        <hr class="ui-separator" />
+        <div class="me-row">
+          <span class="ui-label">Paid account</span>
+          <PaidLoginButton theme="dark" />
+        </div>
+
+        <hr class="ui-separator" />
+        <div class="me-row">
+          <span class="ui-muted">{posts.length} post{posts.length === 1 ? '' : 's'} on the map (this device)</span>
+          <Show when={posts.length > 0}>
+            <button class="link-btn danger" onClick={() => { if (confirm('Delete all saved posts in this browser?')) postActions.clearAll(); }}>
+              Clear all
+            </button>
+          </Show>
+        </div>
+      </div>
+    </Popover>
+  );
+};

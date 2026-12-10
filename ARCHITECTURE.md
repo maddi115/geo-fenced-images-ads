@@ -25,10 +25,13 @@ geo-fenced-images-ads/
     ├── app/
     │   ├── App.tsx          top-level screen
     │   ├── config.ts        ALL settings: sizes, prices, limits, admin keys, Google ID
-    │   └── base.css         shared buttons and links
+    │   └── base.css         black theme (shadcn look): colors + ui-card, ui-btn, ui-input…
     ├── map/               the map screen
     │   ├── MapScreen.tsx    puts everything together, keeps the engine in sync
-    │   ├── PickLocation.tsx "set the pin" mode
+    │   ├── MeMenu.tsx       "Me" (top-left): your name + photo, paid account, your posts
+    │   ├── AdminMenu.tsx    "Admin" (admins / ?admin only): the profile zones panel
+    │   ├── Popover.tsx      the small button + card used by Me and Admin
+    │   ├── PickLocation.tsx the pin in the middle while choosing a spot (step 2)
     │   ├── my-location.ts   GPS (blue dot)
     │   ├── geo-types.ts     LatLng type
     │   ├── map.css
@@ -42,7 +45,10 @@ geo-fenced-images-ads/
     │   ├── post-signing.ts  signing, anti-spam puzzle, checks, rate limit
     │   ├── posts-store.ts   posts + the draft, all post actions
     │   ├── local-posts.ts   saving in this browser
-    │   ├── PostComposer.tsx the post panel (+ your name and photo row)
+    │   ├── flow/            making a post, one question per screen:
+    │   │   ├── PostFlow.tsx   "+ Post" button → Step X of 4, Back / Next, the "Posted ✓" toast
+    │   │   ├── steps.ts       the 4 steps and the 3 kinds
+    │   │   └── StepKind, StepWhere, StepSay, StepCheck (.tsx)
     │   └── posts.css
     ├── profiles/          profile zones and the profiles view
     │   ├── people.ts        who is in a zone (joined profiles + posters)
@@ -69,10 +75,11 @@ geo-fenced-images-ads/
 ```
 main.tsx → app/App → map/MapScreen
                        ├── map/engine (C++ bridge)   ← draws posts + profile zones
-                       ├── posts/PostComposer        ← posts-store
+                       ├── posts/flow/PostFlow       ← posts-store, paid-store
+                       ├── map/MeMenu                ← identity/profile, posts-store, paid-user
+                       ├── map/AdminMenu → profiles/zones/AdminZones
                        ├── payments/CheckoutModal    ← checkout
                        ├── paid-user/PaidLogin       ← paid-store, members-store
-                       ├── profiles/zones/AdminZones ← zones-store, members-store
                        └── profiles/view/ProfilesOverlay ← zones-store, members-store, people, posts-store
 everything → identity/ (keys, profile) and shared/ (images, work, dev log)
 posts-store, members-store, the profile box → paid-user/paid-store (is this person paid?)
@@ -80,7 +87,8 @@ posts-store, members-store, the profile box → paid-user/paid-store (is this pe
 
 ## How data flows
 
-- **A post:** PostComposer → `posts-store.submit()` signs it and solves the anti-spam puzzle →
+- **A post:** "+ Post" → 1 What kind → 2 Where → 3 Say something → 4 Check (posts/flow/) →
+  `posts-store.submit()` signs it and solves the anti-spam puzzle →
   (paid: test checkout) → `receivePosts()` checks it like any incoming post → saved
   (`local-posts.ts`) → MapScreen sends posts to the C++ engine, which draws them.
 - **A profile zone:** admin draws it (AdminZones → engine drawing tool) → `zones-store`

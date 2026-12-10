@@ -1,11 +1,11 @@
-import { Component, Show, createSignal, onSettled } from 'solid-js';
+import { Component, createSignal, onSettled } from 'solid-js';
 import type { MapEngine } from './engine/engine';
 import type { LatLng } from './geo-types';
-import { postActions } from '../posts/posts-store';
+import { draft } from '../posts/posts-store';
 import { myAt } from './my-location';
 
-// "Adjust the pin" screen: a pin fixed in the middle, the map slides under it,
-// and the cross streets above the pin update as you move.
+// The pin for step 2 (Where) of a post: fixed in the middle, the map slides under it,
+// and the cross streets above it update as you move. The buttons live in the post flow.
 export const PickLocation: Component<{ engine: MapEngine }> = (props) => {
   const [address, setAddress] = createSignal<string | null>(null);
   const [moving, setMoving] = createSignal(false);
@@ -37,9 +37,9 @@ export const PickLocation: Component<{ engine: MapEngine }> = (props) => {
   };
 
   onSettled(() => {
-    // start where you are, if we know it
+    // start where you are, if we know it (unless the post already has a spot)
     const me = myAt();
-    if (me) props.engine.flyTo(me, Math.max(props.engine.zoom, 16));
+    if (me && !draft.at) props.engine.flyTo(me, Math.max(props.engine.zoom, 16));
     raf = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(raf);
   });
@@ -58,17 +58,6 @@ export const PickLocation: Component<{ engine: MapEngine }> = (props) => {
         <div class="pick-shadow" />
       </div>
 
-      <div class="pick-bar">
-        <button class="pick-btn ghost" onClick={() => postActions.cancelPicking()}>Cancel</button>
-        <Show when={myAt()}>
-          <button class="pick-btn ghost" onClick={() => props.engine.flyTo(myAt()!, Math.max(props.engine.zoom, 16))}>
-            My location
-          </button>
-        </Show>
-        <button class="pick-btn primary" onClick={() => postActions.setPicked(props.engine.center())}>
-          Set location
-        </button>
-      </div>
     </div>
   );
 };

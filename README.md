@@ -83,6 +83,29 @@ Force the WebGL2 renderer to compare: `http://localhost:3000/?renderer=webgl`
 
 ---
 
+## Using the map
+
+The screen is almost just the map:
+
+| Where | What |
+|---|---|
+| Top-left | **Me** (your photo): change name and photo, your paid account, your posts + Clear all. **⚙ Admin** next to it, only for admins (or `?admin`) |
+| Top-right | **Paid login** |
+| Bottom-middle | **+ Post** |
+| Bottom-right | **◎** my location (long-press turns it off) |
+
+**+ Post** walks you through 4 steps, with "Step X of 4" on top and Back / Next at the bottom:
+
+1. **What kind:** red pixel (free), custom icon or zone image (paid login needed; it asks right there).
+2. **Where:** the map takes over. Pixel or icon: move the map under the pin (or "Use my
+   location"). Zone: draw a ▭ rectangle or ⬟ shape; Redo to draw it again.
+3. **Say something:** the comment, plus the picture for paid posts. A preview shows on the map.
+4. **Check and post:** "Post for free" or "Pay $X & post" (test checkout).
+
+Then the map flies to your post and shows "Posted ✓". The stats box only shows in `npm run dev`.
+
+---
+
 ## Profile zones
 
 Purple areas only the admin can add, around busy places. Tap one and a black full-screen
@@ -101,7 +124,7 @@ First visit shows the Welcome screen, then a free sign-up (name + photo), a bio 
 ### Become the admin
 
 1. Open the site with `?admin` at the end of the address, e.g. `http://localhost:3000/?admin`.
-2. In the **Profile zones** card, press **Copy my key**.
+2. Open **⚙ Admin** (top-left) and in the **Profile zones** card press **Copy my key**.
 3. Paste it into `ADMIN_KEYS` in `src/app/config.ts` (keep the quotes) and rebuild.
 
 In `npm run dev`, `?admin` makes you admin for testing without this.
@@ -186,7 +209,7 @@ One folder per feature. The full map, who uses whom and how data flows are in
 ```
 engine/      C++ map engine (+ build.sh)     public/   engine.wasm, profile-zones.json
 src/app/     App, config.ts (all settings)   src/map/  map screen + C++ bridge
-src/posts/   posts + post panel              src/profiles/  zones, joined profiles, profiles view
+src/posts/   posts + post steps              src/profiles/  zones, joined profiles, profiles view
 src/identity/  your key, name, photo         src/payments/  test checkout
 src/shared/  images, anti-spam puzzle         src/dev/  demo profiles (dev only)
 archive/     old versions (not used)

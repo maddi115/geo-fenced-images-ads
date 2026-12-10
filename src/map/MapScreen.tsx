@@ -7,13 +7,14 @@ import { reportStats } from './engine/stats-reporter';
 import {
   myLocation, locStatus, startLocation, stopLocation, locStatusText, setMyAt, locHint, noteAccuracy,
 } from './my-location';
-import { PostComposer } from '../posts/PostComposer';
+import { PostFlow } from '../posts/flow/PostFlow';
+import { MeMenu } from './MeMenu';
+import { AdminMenu } from './AdminMenu';
 import { CheckoutModal } from '../payments/CheckoutModal';
 import { PaidLoginButton, PaidLoginPopup } from '../paid-user/PaidLogin';
 import { posts, draft, drawMode, picking, postActions } from '../posts/posts-store';
 import { PickLocation } from './PickLocation';
 import { ProfilesOverlay } from '../profiles/view/ProfilesOverlay';
-import { AdminZones } from '../profiles/zones/AdminZones';
 import {
   zones, isAdmin, adminRequested, adminDraw, pendingZone, myKey, zoneActions,
 } from '../profiles/zones/zones-store';
@@ -48,7 +49,7 @@ export const MapScreen: Component = () => {
     let statsTimer = 0;
     const e: MapEngine = new MapEngine(canvas, {
       // while choosing a location, tapping the map moves the pin there
-      onClick: (at) => (picking() ? e.flyTo(at) : postActions.placeAt(at)),
+      onClick: (at) => { if (picking()) e.flyTo(at); },
       onMyLocationMoved: () => { setMyAt(e.getMyLocation()); setDragChip(null); },
       // live address above the blue dot while you drag it
       onMyLocationDrag: (at, screen) => {
@@ -58,7 +59,7 @@ export const MapScreen: Component = () => {
       onHoverZone: (id) => postActions.setHoveredZone(id),
       // tapping a profile zone opens the profiles view (not while placing, picking or drawing)
       onAreaTap: (id, screen) => {
-        if (id === 'pending' || picking() || drawMode() || adminDraw() || draft.placing) return false;
+        if (id === 'pending' || picking() || drawMode() || adminDraw()) return false;
         zoneActions.open(id, screen);
         return true;
       },
@@ -125,7 +126,7 @@ export const MapScreen: Component = () => {
 
   // starting a post tool stops the admin's zone drawing
   createEffect(
-    () => !!adminDraw() && (!!drawMode() || picking() || draft.placing),
+    () => !!adminDraw() && (!!drawMode() || picking()),
     (clash) => { if (clash) zoneActions.stopDraw(); },
   );
 
@@ -143,11 +144,6 @@ export const MapScreen: Component = () => {
       return { e, list };
     },
     (v) => { if (v) v.e.setAreas(v.list); },
-  );
-
-  createEffect(
-    () => [eng(), draft.placing] as const,
-    ([e, placing]) => e?.setPlacingCursor(placing),
   );
 
   // Location row in the panel: cross streets where the draft was placed
@@ -200,19 +196,26 @@ export const MapScreen: Component = () => {
         )}
       </Show>
 
-      <div class={['interface-layer', { 'is-picking': picking() }]}>
-        <div class="paid-map-row">
-          <PaidLoginButton theme="light" />
-        </div>
-        <PostComposer />
-        <Show when={isAdmin() || adminRequested}>
-          <AdminZones />
-        </Show>
-        <div class="locate-wrap">
-          <Show when={locStatusText(locStatus()) || locHint()}>
-            <div class="locate-toast">{locStatusText(locStatus()) || locHint()}</div>
+      {/* top: Me + Admin on the left, the paid login on the right */}
+      <div class={['map-top', { 'is-busy': picking() || !!drawMode() }]}>
+        <div class="map-top-left">
+          <MeMenu />
+          <Show when={isAdmin() || adminRequested}>
+            <AdminMenu />
           </Show>
-          <button
+        </div>
+        <PaidLoginButton theme="dark" />
+      </div>
+
+      {/* bottom: "+ Post" in the middle (it becomes the step-by-step panel), locate on the right */}
+      <div class="map-bottom">
+        <PostFlow engine={eng()} />
+      </div>
+      <div class="locate-wrap">
+        <Show when={locStatusText(locStatus()) || locHint()}>
+          <div class="locate-toast">{locStatusText(locStatus()) || locHint()}</div>
+        </Show>
+        <button
             class={['locate-btn', { on: locStatus() === 'on' }]}
             title={locStatus() === 'on' ? 'Center on me (long-press to turn off)' : 'Show my location'}
             onClick={() => recenter()}
@@ -222,10 +225,9 @@ export const MapScreen: Component = () => {
               <path fill="currentColor" d="M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8zm8.94 3A8.99 8.99 0 0 0 13 3.06V1h-2v2.06A8.99 8.99 0 0 0 3.06 11H1v2h2.06A8.99 8.99 0 0 0 11 20.94V23h2v-2.06A8.99 8.99 0 0 0 20.94 13H23v-2h-2.06zM12 19a7 7 0 1 1 0-14 7 7 0 0 1 0 14z" />
             </svg>
           </button>
-        </div>
       </div>
 
-      <Show when={stats()}>
+      <Show when={import.meta.env.DEV && stats()}>
         {(st) => (
           <div class="engine-stats" onClick={() => setShowStats(!showStats())} title="Click to hide/show">
             <Show when={showStats()} fallback={<span>stats</span>}>
