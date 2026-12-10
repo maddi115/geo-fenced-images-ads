@@ -306,7 +306,11 @@ export const postActions = {
           return false;
         }
         setMessage('Paying…');
-        const paid = await server.checkout(String(signed.id), kind as 'icon' | 'zone', price);
+        let paid = await server.checkout(String(signed.id), kind as 'icon' | 'zone', price);
+        // paid login only on this device (made before the server, or the server was reset):
+        // put it on the server, then try once more
+        if (!paid.ok && paid.why === 'no-account' && (await paidActions.confirmWithServer()))
+          paid = await server.checkout(String(signed.id), kind as 'icon' | 'zone', price);
         if (!paid.ok) {
           setMessage(whyText(paid));
           return false;

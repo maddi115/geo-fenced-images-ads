@@ -7,6 +7,7 @@ import { createSignal } from 'solid-js';
 import { PAID } from '../app/config';
 import { PaidAccountSchema, type PaidAccount } from './paid-types';
 import { server, whyText } from '../sync/server-api';
+import { onConnected } from '../sync/live';
 
 const KEY = 'geofence-studio:paid-account:v1';
 const HOUR = 60 * 60 * 1000;
@@ -66,6 +67,24 @@ function init() {
 }
 if (typeof window !== 'undefined') init();
 
+/** the server's copy of my paid account (makes it there if it's only on this device, e.g. made
+ *  before the server existed); keeps this device's countdown in step with the server */
+async function confirmWithServer(): Promise<boolean> {
+  const a = account();
+  if (!a) return false;
+  const r = await server.paidSignIn();
+  if (!r.ok || !r.account) return false;
+  const until: number = r.account.until;
+  const next = until >= Number.MAX_SAFE_INTEGER
+    ? { ...a, boughtAt: a.boughtAt ?? Date.now() }
+    : { ...a, deleteAt: until, boughtAt: null };
+  save(next);
+  setAccount(next);
+  keepTime();
+  return true;
+}
+if (typeof window !== 'undefined') onConnected(() => { setTimeout(() => { confirmWithServer().catch(() => {}); }, 300); });
+
 /** signed in to a paid account right now */
 export const isPaid = () => account() !== null;
 
@@ -108,6 +127,9 @@ export const paidActions = {
     keepTime();
     return true;
   },
+
+  /** the server lost or never had my paid account: make it again (used when buying fails) */
+  confirmWithServer,
 
   signOut() {
     save(null);
