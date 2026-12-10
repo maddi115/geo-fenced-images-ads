@@ -89,8 +89,10 @@ Force the WebGL2 renderer to compare: `http://localhost:3000/?renderer=webgl`
 ## Using the map
 
 The map is **dark**, flat charcoal like a "dark matter" map: grey roads (freeways a little
-wider and lighter), parks and water just a shade apart, faint buildings up close, and **place
-names**: neighborhoods in small spaced capitals, cities in normal letters, placed so they never
+wider and lighter), parks and water just a shade apart, and the street detail comes in as you
+zoom in so it never looks busy (main roads always, bigger streets from zoom 11, neighborhood
+streets from 14, alleys and service roads from 17, footpaths and buildings from 17–18), and
+**place names**: neighborhoods in small spaced capitals, cities in normal letters, placed so they never
 overlap. Post cards are dark too. Red pixels, purple profile zones, your blue dot
 and ad pictures keep their colors so they stand out. The colors are in
 `engine/src/engine.cpp` (`STYLES_DARK`; the old light colors are kept as `STYLES_LIGHT`,

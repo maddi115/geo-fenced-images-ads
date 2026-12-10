@@ -70,30 +70,32 @@ struct Style {
 enum BucketId {
   B_LANDUSE_RES, B_LANDUSE_OTHER, B_LANDCOVER_WOOD, B_LANDCOVER_GRASS, B_LANDCOVER_OTHER, B_PARK,
   B_WATER, B_WATERWAY, B_BUILDING,
-  B_ROAD_PATH, B_ROAD_MINOR, B_ROAD_SECONDARY, B_ROAD_PRIMARY, B_ROAD_MOTORWAY, B_RAIL,
+  B_ROAD_PATH, B_ROAD_SERVICE, B_ROAD_MINOR, B_ROAD_SECONDARY, B_ROAD_PRIMARY, B_ROAD_MOTORWAY, B_RAIL,
   B_COUNT
 };
 
-// Dark map (the default), like the reference picture: flat charcoal land, all roads one cool
-// grey (small streets thin, freeways wider and a touch lighter), parks and water only a shade
-// apart, buildings faint and only up close. No color tints.
+// Dark map (the default), like the reference picture: flat dark charcoal, all roads one cool
+// grey, and the detail comes in step by step as you zoom in (so it never looks busy):
+//   freeways + main roads always · bigger streets z11 · neighborhood streets z14 ·
+//   alleys / parking lanes / service roads z17 · footpaths z18 · buildings z17
 // Red pixels, purple profile zones, the blue location dot and ad pictures keep their colors.
 const Style STYLES_DARK[B_COUNT] = {
-  /* LANDUSE_RES    */ {FILL, hex(0x1e1e1e), {}, 0, 0},
-  /* LANDUSE_OTHER  */ {FILL, hex(0x1d1d1d), {}, 0, 0},
-  /* LANDCOVER_WOOD */ {FILL, hex(0x1b1c1b), {}, 0, 0},
-  /* LANDCOVER_GRASS*/ {FILL, hex(0x1b1c1b), {}, 0, 0},
-  /* LANDCOVER_OTHER*/ {FILL, hex(0x1d1d1d), {}, 0, 0},
-  /* PARK           */ {FILL, hex(0x1a1b1a), {}, 0, 0},
-  /* WATER          */ {FILL, hex(0x121212), {}, 0, 0},
-  /* WATERWAY       */ {LINE, hex(0x121212), {}, 1.5f, 8},
-  /* BUILDING       */ {FILL, hex(0x242424), {}, 0, 15},
-  /* ROAD_PATH      */ {LINE, hex(0x2c2c2c), {}, 0.8f, 15},
-  /* ROAD_MINOR     */ {LINE, hex(0x363636), {}, 1.6f, 12},
-  /* ROAD_SECONDARY */ {LINE, hex(0x3a3a3a), {}, 2.6f, 9},
-  /* ROAD_PRIMARY   */ {LINE, hex(0x3e3e3e), {}, 3.4f, 7},
-  /* ROAD_MOTORWAY  */ {LINE, hex(0x454545), {}, 4.6f, 5},
-  /* RAIL           */ {LINE, hex(0x0f0f0f), {}, 1.6f, 10},
+  /* LANDUSE_RES    */ {FILL, hex(0x1b1b1b), {}, 0, 0},
+  /* LANDUSE_OTHER  */ {FILL, hex(0x1a1a1a), {}, 0, 0},
+  /* LANDCOVER_WOOD */ {FILL, hex(0x181918), {}, 0, 0},
+  /* LANDCOVER_GRASS*/ {FILL, hex(0x181918), {}, 0, 0},
+  /* LANDCOVER_OTHER*/ {FILL, hex(0x1a1a1a), {}, 0, 0},
+  /* PARK           */ {FILL, hex(0x171817), {}, 0, 0},
+  /* WATER          */ {FILL, hex(0x0e0e0e), {}, 0, 0},
+  /* WATERWAY       */ {LINE, hex(0x0e0e0e), {}, 1.5f, 10},
+  /* BUILDING       */ {FILL, hex(0x202020), {}, 0, 17},
+  /* ROAD_PATH      */ {LINE, hex(0x262626), {}, 0.7f, 18},
+  /* ROAD_SERVICE   */ {LINE, hex(0x292929), {}, 1.0f, 17},
+  /* ROAD_MINOR     */ {LINE, hex(0x2e2e2e), {}, 1.4f, 14},
+  /* ROAD_SECONDARY */ {LINE, hex(0x333333), {}, 2.4f, 11},
+  /* ROAD_PRIMARY   */ {LINE, hex(0x373737), {}, 3.2f, 7},
+  /* ROAD_MOTORWAY  */ {LINE, hex(0x3c3c3c), {}, 4.4f, 5},
+  /* RAIL           */ {LINE, hex(0x0c0c0c), {}, 1.6f, 11},
 };
 
 // the light map from before, kept for a light/dark switch later
@@ -108,6 +110,7 @@ const Style STYLES_LIGHT[B_COUNT] = {
   /* WATERWAY       */ {LINE, hex(0xa6cbe8), {}, 1.5f, 8},
   /* BUILDING       */ {FILL, hex(0xdcd3cb), {}, 0, 13},
   /* ROAD_PATH      */ {LINE, hex(0xffffff), {}, 1.0f, 14},
+  /* ROAD_SERVICE   */ {LINE, hex(0xffffff), hex(0xd8d0c6), 2.0f, 14},
   /* ROAD_MINOR     */ {LINE, hex(0xffffff), hex(0xd8d0c6), 3.0f, 12},
   /* ROAD_SECONDARY */ {LINE, hex(0xffffff), hex(0xcdc3b6), 5.0f, 8},
   /* ROAD_PRIMARY   */ {LINE, hex(0xfde6a0), hex(0xd6b56b), 6.0f, 6},
@@ -117,11 +120,11 @@ const Style STYLES_LIGHT[B_COUNT] = {
 
 constexpr bool DARK_MAP = true;
 const Style* const STYLES = DARK_MAP ? STYLES_DARK : STYLES_LIGHT;
-const RGBA MAP_BG = DARK_MAP ? hex(0x1e1e1e) : hex(0xf2efe9);
+const RGBA MAP_BG = DARK_MAP ? hex(0x1b1b1b) : hex(0xf2efe9);
 
 const BucketId FILL_ORDER[] = {B_LANDUSE_RES, B_LANDUSE_OTHER, B_LANDCOVER_OTHER, B_LANDCOVER_GRASS,
                                B_LANDCOVER_WOOD, B_PARK, B_WATER, B_BUILDING};
-const BucketId LINE_ORDER[] = {B_WATERWAY, B_RAIL, B_ROAD_PATH, B_ROAD_MINOR, B_ROAD_SECONDARY,
+const BucketId LINE_ORDER[] = {B_WATERWAY, B_RAIL, B_ROAD_PATH, B_ROAD_SERVICE, B_ROAD_MINOR, B_ROAD_SECONDARY,
                                B_ROAD_PRIMARY, B_ROAD_MOTORWAY};
 
 int bucketFor(const mvt::Layer& l, const mvt::Feature& f) {
@@ -149,8 +152,9 @@ int bucketFor(const mvt::Layer& l, const mvt::Feature& f) {
     if (c == "motorway") return B_ROAD_MOTORWAY;
     if (c == "trunk" || c == "primary") return B_ROAD_PRIMARY;
     if (c == "secondary" || c == "tertiary") return B_ROAD_SECONDARY;
-    if (c == "minor" || c == "service" || c == "street" || c == "residential") return B_ROAD_MINOR;
-    if (c == "path" || c == "track" || c == "footway" || c == "cycleway") return B_ROAD_PATH;
+    if (c == "service" || c == "track") return B_ROAD_SERVICE; // alleys, parking lanes, driveways
+    if (c == "minor" || c == "street" || c == "residential") return B_ROAD_MINOR;
+    if (c == "path" || c == "footway" || c == "cycleway") return B_ROAD_PATH;
     if (c == "rail" || c == "transit") return B_RAIL;
     return -1;
   }
